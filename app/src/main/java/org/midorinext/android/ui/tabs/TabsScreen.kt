@@ -57,6 +57,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -268,6 +269,16 @@ fun TabsScreen(
         dispatch(TabsUiAction.ExitTransientMode)
         tabsViewModel.openNewTab(privateTab)
         onClose()
+    }
+
+    val finishWithReplacementTab: (String?) -> Unit = { replacementTabId ->
+        if (replacementTabId != null) {
+            dispatch(TabsUiAction.ExitTransientMode)
+            scope.launch {
+                tabsViewModel.awaitTabAdded(replacementTabId)
+                onClose()
+            }
+        }
     }
 
     BackHandler(
@@ -491,10 +502,12 @@ fun TabsScreen(
                                         addingToGroup = selectionTargetGroupId != null,
                                         selectedTabsCount = selectedTabIds.size,
                                         onCloseSelected = {
-                                            if (tabsViewModel.removeSelectedTabs(selectedTabIds, private) > 0) {
+                                            val result = tabsViewModel.removeSelectedTabs(selectedTabIds, private)
+                                            if (result.closedCount > 0) {
                                                 appViewModel.showTabClosureSnackbar(tabsClosedString)
                                             }
                                             dispatch(TabsUiAction.ExitTransientMode)
+                                            finishWithReplacementTab(result.replacementTabId)
                                         },
                                         onGroupTabs = {
                                             val targetGroupId = selectionTargetGroupId
@@ -543,9 +556,10 @@ fun TabsScreen(
                                     onNewTab = { openIndividualTab(private) },
                                     onSelectTabs = { dispatch(TabsUiAction.BeginSelection()) },
                                     onRemoveTabs = {
-                                        tabsViewModel.removeTabs(private)
+                                        val replacementTabId = tabsViewModel.removeTabs(private)
                                         appViewModel.showTabClosureSnackbar(tabsClosedString)
                                         dispatch(TabsUiAction.ExitTransientMode)
+                                        finishWithReplacementTab(replacementTabId)
                                     },
                                 )
                             }
@@ -575,6 +589,7 @@ fun TabsScreen(
                             searchActive = uiState.mode is TabsMode.Searching,
                             searchQuery = searchQuery,
                             onClose = onClose,
+                            onReplacementTabOpened = finishWithReplacementTab,
                             appViewModel = appViewModel,
                             tabsViewModel = tabsViewModel,
                             selectedTabId = selectedTabId,
@@ -661,12 +676,13 @@ fun TabsScreen(
                 confirmButton = {
                     TeakTextButton(
                         onClick = {
-                            val deleted = tabsViewModel.deleteGroup(group.id)
-                            if (deleted > 0) {
-                                appViewModel.showSnackbar(tabGroupDeletedString.format(deleted))
+                            val result = tabsViewModel.deleteGroup(group.id)
+                            if (result.closedCount > 0) {
+                                appViewModel.showSnackbar(tabGroupDeletedString.format(result.closedCount))
                             }
                             if (expandedGroupId == group.id) expandedGroupId = null
                             groupBeingDeleted = null
+                            finishWithReplacementTab(result.replacementTabId)
                         },
                         miuixText = stringResource(R.string.browser_delete_tab_group),
                         destructive = true,
@@ -1070,6 +1086,10 @@ private fun SyncedTabsContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    val displayName = syncState.displayName.ifBlank { syncState.email }.ifBlank {
+                        stringResource(R.string.hyperfox_b_sync_title)
+                    }
+                    var avatarLoaded by remember(syncState.avatarUrl) { mutableStateOf(false) }
                     Box(
                         modifier = Modifier
                             .size(38.dp)
@@ -1077,20 +1097,24 @@ private fun SyncedTabsContent(
                             .background(colors.primary.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
+                        if (!avatarLoaded) {
+                            Text(
+                                text = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.primary,
+                            )
+                        }
                         if (!syncState.avatarUrl.isNullOrBlank()) {
                             AsyncImage(
                                 model = syncState.avatarUrl,
                                 contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                onSuccess = { avatarLoaded = true },
+                                onError = { avatarLoaded = false },
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape),
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(R.drawable.icons_account),
-                                contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -1602,6 +1626,7 @@ fun AnimatedTabList(
     searchActive: Boolean,
     searchQuery: String,
     onClose: () -> Unit,
+    onReplacementTabOpened: (String?) -> Unit = {},
     appViewModel: MidoriApplicationViewModel,
     tabsViewModel: TabsScreenViewModel,
     selectedTabId: String?,
@@ -1646,8 +1671,9 @@ fun AnimatedTabList(
     var positionedViews by rememberSaveable(selectedTabId) { mutableStateOf(emptyList<String>()) }
     val tabClosedString = stringResource(id = R.string.browser_tab_closed)
     val onTabDeleted: (TabSessionState) -> Unit = { tab: SessionState ->
-        tabsViewModel.removeTab(tab.id)
+        val replacementTabId = tabsViewModel.removeTab(tab.id)
         appViewModel.showTabClosureSnackbar(tabClosedString)
+        onReplacementTabOpened(replacementTabId)
     }
 
     key(page) {

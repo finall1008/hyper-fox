@@ -91,6 +91,7 @@ import com.aritxonly.teak.common.modal.TextButton as TeakTextButton
 import org.midorinext.android.R
 import org.midorinext.android.ext.toCleanHost
 import org.midorinext.android.newtab.HomeWallpaper
+import org.midorinext.android.newtab.HomeWallpaperSelection
 import org.midorinext.android.newtab.defaultHomeShortcuts
 import org.midorinext.android.newtab.homeIconOrigin
 import org.midorinext.android.newtab.publicHomeUrl
@@ -142,10 +143,11 @@ fun NativeHomeScreen(
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
     val haptics = LocalHapticFeedback.current
     val homeOptionsLabel = stringResource(R.string.home_context_menu)
-    val wallpaper = HomeWallpaper.fromId(preferences.homeWallpaperId)
-    val wallpaperAsset by key(wallpaper) {
-        produceState(viewModel.cachedWallpaper(wallpaper), viewModel, wallpaper) {
-            if (value == null) value = viewModel.loadWallpaper(wallpaper)
+    val wallpaperId = preferences.homeWallpaperId
+    val wallpaperSelection = HomeWallpaperSelection.fromId(wallpaperId)
+    val wallpaperAsset by key(wallpaperId) {
+        produceState(viewModel.cachedWallpaper(wallpaperId), viewModel, wallpaperId) {
+            if (value == null) value = viewModel.loadWallpaper(wallpaperId)
         }
     }
     LaunchedEffect(tabId, wallpaperAsset) {
@@ -156,18 +158,22 @@ fun NativeHomeScreen(
     }
 
     val colors = MiuixTheme.colorScheme
-    val solidColor = wallpaper.color?.let { Color(it) }
-    val background = solidColor ?: colors.background
-    if (wallpaperAsset == null) {
+    val fallbackSolidColor = (wallpaperSelection as? HomeWallpaperSelection.BuiltIn)?.wallpaper?.color?.let { Color(it) }
+    val loadingBackground = fallbackSolidColor ?: colors.background
+    val resolvedAsset = wallpaperAsset
+    if (resolvedAsset == null) {
         Box(
             modifier
                 .fillMaxSize()
-                .background(background)
-                .testTag("native_home_loading_background:${wallpaper.id}"),
+                .background(loadingBackground)
+                .testTag("native_home_loading_background:${wallpaperSelection.id}"),
         )
         return
     }
-    val wallpaperBitmap = wallpaperAsset?.bitmap
+    val solidColor = if (resolvedAsset.isCustom) null else resolvedAsset.wallpaper.color?.let { Color(it) }
+    val background = solidColor ?: colors.background
+    val wallpaperBitmap = resolvedAsset.bitmap
+    val activeWallpaperId = resolvedAsset.id
     val hasWallpaper = wallpaperBitmap != null || solidColor != null
     val foreground = if (solidColor != null && solidColor.luminance() > 0.179f) Color.Black else Color.White
     val theme = LocalMidoriTheme.current
@@ -238,7 +244,7 @@ fun NativeHomeScreen(
                     true
                 }
             }
-            .testTag("native_home_background:${wallpaper.id}"),
+            .testTag("native_home_background:$activeWallpaperId"),
     ) {
         if (wallpaperBitmap != null) {
             Image(

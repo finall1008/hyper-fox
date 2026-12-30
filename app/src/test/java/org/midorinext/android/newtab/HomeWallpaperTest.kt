@@ -33,4 +33,36 @@ class HomeWallpaperTest {
             assertTrue(photo.sourceUrl.orEmpty().startsWith("https://unsplash.com/photos/"))
         }
     }
+
+    @Test
+    fun customWallpaperSelectionAcceptsSafeIdsAndRejectsTraversal() {
+        val validId = HomeWallpaperSelection.customIdForFileName("wp_12345_abcd1234.jpg")
+        assertTrue(HomeWallpaperSelection.isCustomId(validId))
+        val parsed = HomeWallpaperSelection.fromId(validId)
+        assertTrue(parsed is HomeWallpaperSelection.Custom)
+        assertEquals("wp_12345_abcd1234.jpg", (parsed as HomeWallpaperSelection.Custom).fileName)
+
+        listOf(
+            "custom:",
+            "custom:..",
+            "custom:../secret.jpg",
+            "custom:nested/photo.jpg",
+            "custom:bad name.jpg",
+        ).forEach { unsafeId ->
+            assertFalse(unsafeId, HomeWallpaperSelection.isCustomId(unsafeId))
+            assertEquals(
+                HomeWallpaperSelection.BuiltIn(HomeWallpaper.DEFAULT),
+                HomeWallpaperSelection.fromId(unsafeId),
+            )
+        }
+    }
+
+    @Test
+    fun customWallpaperScalingCapsLongEdgeWithoutUpscalingSmallImages() {
+        assertEquals(2560 to 1920, HomeWallpaperRepository.computeScaledDimensions(4000, 3000, 2560))
+        assertEquals(1440 to 2560, HomeWallpaperRepository.computeScaledDimensions(2160, 3840, 2560))
+        assertEquals(1080 to 1920, HomeWallpaperRepository.computeScaledDimensions(1080, 1920, 2560))
+        assertEquals(2, HomeWallpaperRepository.computeInSampleSize(6000, 4000, 2560))
+        assertEquals(1, HomeWallpaperRepository.computeInSampleSize(2560, 1440, 2560))
+    }
 }

@@ -617,16 +617,19 @@ fun TeakPageScaffold(
                                     )
                                 },
                             ) { measurables, constraints ->
-                                val titlePlaceable = measurables[0].measure(
-                                    constraints.copy(minHeight = 0),
-                                )
-                                val barPlaceable = measurables[1].measure(
-                                    constraints.copy(minHeight = 0),
-                                )
+                                val looseConstraints = constraints.copy(minHeight = 0)
+                                // TeakLargeTitleForeground 可在 present 归零的过渡帧提前 return，
+                                // 此时仅剩 TeakTopBar 一个子节点，不能假定 measurables 一定有两个元素。
+                                val barPlaceable = measurables.lastOrNull()?.measure(looseConstraints)
+                                val titlePlaceable = if (measurables.size >= 2) {
+                                    measurables[0].measure(looseConstraints)
+                                } else {
+                                    null
+                                }
                                 // 只上报顶栏尺寸；大标题允许画到布局边界之外（不裁剪）。
-                                layout(barPlaceable.width, barPlaceable.height) {
-                                    titlePlaceable.placeRelative(0, 0)
-                                    barPlaceable.placeRelative(0, 0)
+                                layout(barPlaceable?.width ?: 0, barPlaceable?.height ?: 0) {
+                                    titlePlaceable?.placeRelative(0, 0)
+                                    barPlaceable?.placeRelative(0, 0)
                                 }
                             }
                         } else {

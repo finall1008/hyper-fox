@@ -1,5 +1,6 @@
 package org.midorinext.android.ui.browser
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -49,6 +50,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -123,6 +125,7 @@ import org.midorinext.android.ui.nav.NavDestination
 import org.midorinext.android.ui.preferences.BlockingLevelRow
 import org.midorinext.android.ui.theme.LocalMidoriTheme
 import org.midorinext.android.ui.widgets.TabCounter
+import java.util.concurrent.atomic.AtomicLong
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -270,6 +273,10 @@ fun BrowserScreen(
     val pageLoading by viewModel.pageLoading.collectAsStateWithLifecycle()
     val toolbarLoadingProgress by viewModel.toolbarState.loadingProgress.collectAsStateWithLifecycle()
     val isWebPage = !nativeHome && !privateHome && !blankPage
+    val lastWebScrollMs = remember { AtomicLong(0L) }
+    val onWebScrollActivity = remember(lastWebScrollMs) {
+        { lastWebScrollMs.set(SystemClock.uptimeMillis()) }
+    }
     val sampledPageTopColor = rememberSampledPageTopColor(
         engineView = engineViewHolder,
         url = currentUrl,
@@ -278,18 +285,21 @@ fun BrowserScreen(
         themeColor = pageThemeColor,
         fallbackColor = bg,
         enabled = isWebPage && !isFullScreen,
+        lastScrollTimestampMs = { lastWebScrollMs.get() },
     )
-    val animatedStatusBarColor by animateColorAsState(
+    // Keep as State<Color> so the 220ms transition animates in drawBehind without recomposing BrowserScreen.
+    val animatedStatusBarColorState = animateColorAsState(
         targetValue = if (isWebPage) sampledPageTopColor else bg,
         animationSpec = tween(durationMillis = 220),
         label = "pageTopStatusBarColor",
     )
+    val targetLightStatusBars = sampledPageTopColor.luminance() > 0.5f
     val hostView = LocalView.current
-    DisposableEffect(hostView, isWebPage, isFullScreen, animatedStatusBarColor, defaultLightStatusBars) {
+    DisposableEffect(hostView, isWebPage, isFullScreen, targetLightStatusBars, defaultLightStatusBars) {
         if (isWebPage && !isFullScreen && !hostView.isInEditMode) {
             hostView.context.hostActivity()?.window?.let { window ->
                 WindowCompat.getInsetsController(window, window.decorView)
-                    .isAppearanceLightStatusBars = animatedStatusBarColor.luminance() > 0.5f
+                    .isAppearanceLightStatusBars = targetLightStatusBars
             }
         }
         onDispose {
@@ -323,6 +333,7 @@ fun BrowserScreen(
             toolbarState = viewModel.toolbarState,
             toolbarHeight = displayToolbarHeight(compactTabStrip),
             contentBackdrop = browserBackdrop,
+            hasGlassOverlay = showFloatingTabStrip || viewModel.showFindInPage || showBlockerDialog || pageSummary != null,
             toolbar = { modifier ->
                 Toolbar(
                     onTextCommit = { text -> viewModel.commitSearch(text, currentUrl.getMidoriSERPCategory()) },
@@ -502,12 +513,16 @@ fun BrowserScreen(
                         viewModel,
                         contextMenuGestureState,
                         onManageLogins = { navigateTo(NavDestination.SavedPasswords) },
+                        engineView = engineViewHolder,
+                        onScrollActivity = onWebScrollActivity,
                     )
 
                     Box(
                         modifier = contentMod
                             .fillMaxSize()
-                            .background(if (isFullScreen) bg else animatedStatusBarColor),
+                            .drawBehind {
+                                drawRect(if (isFullScreen) bg else animatedStatusBarColorState.value)
+                            },
                     ) {
                         PullToRefreshBox(
                             onRefresh = { viewModel.reloadUrl() },

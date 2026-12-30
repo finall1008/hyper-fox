@@ -22,7 +22,9 @@ import org.midorinext.android.ui.browser.toolbar.BrowserToolbarStateFactory
 import org.midorinext.android.ui.extensions.ExtensionPopupCoordinator
 import org.midorinext.android.usecases.MidoriUseCases
 import org.midorinext.android.newtab.isNativeHomeUrl
+import org.midorinext.android.newtab.newTabUrl
 import org.midorinext.android.newtab.migration.LegacyHomeMigration
+import org.midorinext.android.ui.tabs.shouldOpenReplacementNormalTabAfterClosing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import mozilla.components.browser.engine.gecko.permission.GeckoSitePermissionsStorage
 import mozilla.components.browser.icons.BrowserIcons
 import mozilla.components.browser.state.selector.selectedTab
@@ -115,6 +118,7 @@ class BrowserScreenViewModel @Inject constructor(
     )
 
     private var flattenedPdfExportInProgress = false
+    private var pendingReplacementTabId: String? = null
 
     data class ReaderModeStatus(
         val isAvailable: Boolean = false,
@@ -171,7 +175,32 @@ class BrowserScreenViewModel @Inject constructor(
     }
 
     fun closeTab(tabId: String) {
+        val currentTabs = store.state.tabs
+        val closingTab = currentTabs.firstOrNull { it.id == tabId }
+        val needsReplacement = closingTab != null && shouldOpenReplacementNormalTabAfterClosing(
+            currentTabs = currentTabs,
+            closingTabIds = setOf(tabId),
+            closingPrivate = closingTab.content.private,
+        )
         tabsUseCases.removeTab(tabId)
+        if (needsReplacement) {
+            val preferences = appPreferencesRepository.snapshot.value ?: AppPreferencesSerializer.defaultValue
+            val replacementId = tabsUseCases.addTab(
+                url = newTabUrl(preferences, private = false),
+                selectTab = true,
+                startLoading = false,
+                private = false,
+            )
+            pendingReplacementTabId = replacementId
+            viewModelScope.launch {
+                withTimeoutOrNull(1_000L) {
+                    store.flow().first { state -> state.tabs.any { it.id == replacementId } }
+                }
+                if (pendingReplacementTabId == replacementId) {
+                    pendingReplacementTabId = null
+                }
+            }
+        }
     }
 
     private val urlFlow = store.flow()
@@ -797,6 +826,14 @@ class BrowserScreenViewModel @Inject constructor(
     fun isNewTabUrl(url: String?): Boolean = isNativeHomeUrl(url) || legacyHomeMigration.isLegacyUrl(url)
 
     suspend fun openSafetyTabIfNeeded() {
+        pendingReplacementTabId?.let { pendingId ->
+            withTimeoutOrNull(1_000L) {
+                store.flow().first { state -> state.tabs.any { it.id == pendingId } }
+            }
+            if (pendingReplacementTabId == pendingId) {
+                pendingReplacementTabId = null
+            }
+        }
         val preferences = appPreferencesRepository.flow.first()
         val state = store.state
         if (!state.restoreComplete || state.selectedTab != null) return

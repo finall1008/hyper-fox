@@ -2,7 +2,9 @@ package org.midorinext.android.ui.tabs
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import org.midorinext.android.newtab.newTabUrl
 import org.midorinext.android.preferences.app.AppPreferencesRepository
+import org.midorinext.android.preferences.app.AppPreferencesSerializer
 import org.midorinext.android.preferences.app.SavedTabGroup
 import org.midorinext.android.preferences.app.TabsViewOption
 import org.midorinext.android.usecases.MidoriUseCases
@@ -10,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import mozilla.components.browser.icons.BrowserIcons
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.store.BrowserStore
@@ -91,6 +94,7 @@ class TabsScreenViewModel @Inject constructor(
         )
 
     private val recentlyClosedTabs = RecentlyClosedTabs(tabsUseCases)
+    private val pendingRemovedTabIds = mutableSetOf<String>()
 
     val recentlyClosedCount: StateFlow<Int> = recentlyClosedTabs.count
         .stateIn(
@@ -144,29 +148,63 @@ class TabsScreenViewModel @Inject constructor(
         viewModelScope.launch { appPreferencesRepository.cycleTabsView() }
     }
 
-    fun removeTabs(private: Boolean = false) {
-        rememberClosedTabs(store.state.tabs.filter { it.content.private == private })
+    fun removeTabs(private: Boolean = false): String? {
+        val closing = store.state.tabs.filter { it.content.private == private }
+        if (closing.isEmpty()) return null
+        val needsReplacement = recordClosingAndCheckReplacement(
+            closingIds = closing.mapTo(hashSetOf()) { it.id },
+            closingPrivate = private,
+        )
+        rememberClosedTabs(closing)
         if (private) {
             tabsUseCases.removePrivateTabs.invoke()
         } else {
             tabsUseCases.removeNormalTabs.invoke()
         }
+        return if (needsReplacement) openReplacementNormalTab() else null
     }
 
     val selectTab = tabsUseCases.selectTab
 
-    fun removeTab(tabId: String) {
-        store.state.tabs.firstOrNull { it.id == tabId }?.let { rememberClosedTabs(listOf(it)) }
+    fun removeTab(tabId: String): String? {
+        val closingTab = store.state.tabs.firstOrNull { it.id == tabId }
+        val needsReplacement = closingTab != null && recordClosingAndCheckReplacement(
+            closingIds = setOf(tabId),
+            closingPrivate = closingTab.content.private,
+        )
+        closingTab?.let { rememberClosedTabs(listOf(it)) }
         tabsUseCases.removeTab(tabId)
+        return if (needsReplacement) openReplacementNormalTab() else null
     }
 
-    fun removeSelectedTabs(tabIds: Set<String>, private: Boolean): Int = closeSelectedTabs(
-        store = store,
-        tabsUseCases = tabsUseCases,
-        tabIds = tabIds,
-        private = private,
-        rememberClosedTabs = ::rememberClosedTabs,
-    )
+    fun removeSelectedTabs(tabIds: Set<String>, private: Boolean): TabClosureResult {
+        val closingIds = store.state.tabs
+            .filter { tab -> tab.id in tabIds && tab.content.private == private }
+            .mapTo(hashSetOf()) { it.id }
+        val needsReplacement = recordClosingAndCheckReplacement(
+            closingIds = closingIds,
+            closingPrivate = private,
+        )
+        val closedCount = closeSelectedTabs(
+            store = store,
+            tabsUseCases = tabsUseCases,
+            tabIds = tabIds,
+            private = private,
+            rememberClosedTabs = ::rememberClosedTabs,
+        )
+        val replacementTabId = if (closedCount > 0 && needsReplacement) {
+            openReplacementNormalTab()
+        } else {
+            null
+        }
+        return TabClosureResult(closedCount = closedCount, replacementTabId = replacementTabId)
+    }
+
+    suspend fun awaitTabAdded(tabId: String) {
+        withTimeoutOrNull(1_000L) {
+            store.flow().first { state -> state.tabs.any { it.id == tabId } }
+        }
+    }
 
     fun undoLastClose() {
         tabsUseCases.undo()
@@ -340,16 +378,52 @@ class TabsScreenViewModel @Inject constructor(
         return true
     }
 
-    fun deleteGroup(groupId: String): Int {
-        val group = findGroup(groupId) ?: return 0
+    fun deleteGroup(groupId: String): TabClosureResult {
+        val group = findGroup(groupId) ?: return TabClosureResult(0)
         val groupedTabs = store.state.tabs.filter { it.id in group.tabIdsList }
+        val needsReplacement = recordClosingAndCheckReplacement(
+            closingIds = groupedTabs.mapTo(hashSetOf()) { it.id },
+            closingPrivate = false,
+        )
         rememberClosedTabs(groupedTabs)
         tabsUseCases.removeTabs(group.tabIdsList)
+        val replacementTabId = if (groupedTabs.isNotEmpty() && needsReplacement) {
+            openReplacementNormalTab()
+        } else {
+            null
+        }
         viewModelScope.launch {
             appPreferencesRepository.updateTabGroups { groups -> groups.filterNot { it.id == groupId } }
             appPreferencesRepository.removeTabGroupColor(groupId)
         }
-        return groupedTabs.size
+        return TabClosureResult(closedCount = groupedTabs.size, replacementTabId = replacementTabId)
+    }
+
+    private fun recordClosingAndCheckReplacement(
+        closingIds: Set<String>,
+        closingPrivate: Boolean,
+    ): Boolean {
+        val currentTabs = store.state.tabs
+        val currentIds = currentTabs.mapTo(hashSetOf()) { it.id }
+        pendingRemovedTabIds.retainAll(currentIds)
+        val newlyClosing = closingIds.filterTo(hashSetOf()) { it in currentIds && it !in pendingRemovedTabIds }
+        if (newlyClosing.isEmpty()) return false
+        pendingRemovedTabIds.addAll(newlyClosing)
+        return shouldOpenReplacementNormalTabAfterClosing(
+            currentTabs = currentTabs,
+            closingTabIds = pendingRemovedTabIds,
+            closingPrivate = closingPrivate,
+        )
+    }
+
+    private fun openReplacementNormalTab(): String {
+        val preferences = appPreferencesRepository.snapshot.value ?: AppPreferencesSerializer.defaultValue
+        return tabsUseCases.addTab(
+            url = newTabUrl(preferences, private = false),
+            selectTab = true,
+            startLoading = false,
+            private = false,
+        )
     }
 
     private fun findGroup(groupId: String): SavedTabGroup? =
@@ -395,6 +469,25 @@ class TabsScreenViewModel @Inject constructor(
 
     private fun rememberClosedTabs(tabs: List<mozilla.components.browser.state.state.TabSessionState>) {
         recentlyClosedTabs.remember(tabs)
+    }
+}
+
+data class TabClosureResult(
+    val closedCount: Int,
+    val replacementTabId: String? = null,
+)
+
+internal fun shouldOpenReplacementNormalTabAfterClosing(
+    currentTabs: List<TabSessionState>,
+    closingTabIds: Set<String>,
+    closingPrivate: Boolean,
+): Boolean {
+    if (closingTabIds.isEmpty()) return false
+    val remainingTabs = currentTabs.filterNot { it.id in closingTabIds }
+    return if (closingPrivate) {
+        remainingTabs.isEmpty()
+    } else {
+        remainingTabs.none { !it.content.private }
     }
 }
 

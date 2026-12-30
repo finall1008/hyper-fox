@@ -190,7 +190,7 @@ class MidoriApplication : Application(), Configuration.Provider {
             applicationScope.launch(Dispatchers.IO) {
                 val preferences = appPreferencesRepository.get().flow.first()
                 StartupTiming.mark("preferences_ready")
-                homeWallpaper.get().load(HomeWallpaper.fromId(preferences.homeWallpaperId))
+                homeWallpaper.get().load(preferences.homeWallpaperId)
             }
             browserStateRestoration = restoreBrowserState()
         }

@@ -30,6 +30,7 @@ import org.midorinext.android.ui.browser.mozaccompose.prompts.PromptFeature
 import mozilla.components.browser.state.state.content.DownloadState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
+import mozilla.components.concept.engine.EngineView
 import mozilla.components.feature.accounts.FxaCapability
 import mozilla.components.feature.accounts.FxaWebChannelFeature
 import mozilla.components.feature.downloads.R as mozacR
@@ -41,6 +42,8 @@ fun GlobalFeatures(
     viewModel: BrowserScreenViewModel = hiltViewModel(),
     contextMenuGestureState: ContextMenuGestureState,
     onManageLogins: (() -> Unit)? = null,
+    engineView: EngineView? = null,
+    onScrollActivity: () -> Unit = {},
 ) {
     MediaFullscreenFeature(engine = viewModel.engine, store = viewModel.store)
 
@@ -142,7 +145,9 @@ fun GlobalFeatures(
     val session by viewModel.currentEngineSession.collectAsStateWithLifecycle()
     ToolbarAlwaysVisibleWhenScrolledToTopFeature(
         toolbarState = viewModel.toolbarState,
-        session = session
+        session = session,
+        engineView = engineView,
+        onScrollActivity = onScrollActivity,
     )
 }
 

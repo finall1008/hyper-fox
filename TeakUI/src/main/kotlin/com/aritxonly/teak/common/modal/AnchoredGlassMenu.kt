@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,6 +67,17 @@ fun TeakAnchoredGlassMenu(
         }
     }
     if (!mounted) return
+
+    val modalBlurHost = LocalAdvancedMaterialDialogBlurHostState.current
+    val isClassic = TeakUiStyle.isClassic
+    DisposableEffect(modalBlurHost, isClassic) {
+        if (modalBlurHost != null && !isClassic) {
+            modalBlurHost.acquireBackdropConsumer()
+            onDispose { modalBlurHost.releaseBackdropConsumer() }
+        } else {
+            onDispose { }
+        }
+    }
 
     val backdrop = LocalTeakBackdrop.current
     val orientation = LocalConfiguration.current.orientation

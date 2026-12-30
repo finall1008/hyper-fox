@@ -1,6 +1,10 @@
 package org.midorinext.android.ui.browser.home
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,14 +69,20 @@ import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
 import com.aritxonly.teak.common.modal.MiuixBottomSheet
 import com.aritxonly.teak.common.modal.SheetHeight
 import com.kyant.shapes.Capsule
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.launch
 import org.midorinext.android.R
+import org.midorinext.android.newtab.CustomHomeWallpaper
 import org.midorinext.android.newtab.HomeWallpaper
 import org.midorinext.android.newtab.HomeWallpaperCategory
+import org.midorinext.android.newtab.HomeWallpaperSelection
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private const val FILTER_ALL = "all"
+private const val FILTER_CUSTOM = "custom"
 
 @Composable
 internal fun HomeWallpaperImage(
@@ -101,33 +111,136 @@ internal fun HomeWallpaperImage(
 }
 
 @Composable
+internal fun HomeWallpaperImage(
+    wallpaperId: String,
+    customFile: File?,
+    modifier: Modifier = Modifier,
+    onReady: (Boolean) -> Unit = {},
+    thumbnail: Boolean = false,
+) {
+    if (HomeWallpaperSelection.isCustomId(wallpaperId) && customFile != null && customFile.isFile) {
+        val context = LocalContext.current
+        val request = remember(context, customFile, customFile.lastModified()) {
+            ImageRequest.Builder(context)
+                .data(customFile)
+                .crossfade(false)
+                .build()
+        }
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+            onSuccess = { onReady(true) },
+            onError = { onReady(false) },
+        )
+    } else {
+        HomeWallpaperImage(
+            wallpaper = HomeWallpaper.fromId(wallpaperId),
+            modifier = modifier,
+            onReady = onReady,
+            thumbnail = thumbnail,
+        )
+    }
+}
+
+@Composable
 fun HomeWallpaperPicker(
     current: HomeWallpaper,
     onDismiss: () -> Unit,
     onApply: suspend (HomeWallpaper) -> Unit,
+    selectedId: String = current.id,
+    customWallpapers: List<CustomHomeWallpaper> = emptyList(),
+    onImportCustom: (suspend (Uri) -> CustomHomeWallpaper)? = null,
+    onDeleteCustom: (suspend (String) -> Unit)? = null,
+    onApplyId: (suspend (String) -> Unit)? = null,
 ) {
     var previewId by rememberSaveable { mutableStateOf<String?>(null) }
-    var category by rememberSaveable { mutableStateOf<HomeWallpaperCategory?>(null) }
+    var activeFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var saving by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
+    var importFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    val preview = previewId?.let { HomeWallpaper.fromId(it) }
-    var previewReady by remember(preview) { mutableStateOf(preview?.image == null) }
-    var previewFailed by remember(preview) { mutableStateOf(false) }
-    val close = { if (!saving) onDismiss() }
-    val visibleWallpapers = remember(category) {
-        HomeWallpaper.entries.filter { category == null || it.category == category }
+    val supportsCustom = onImportCustom != null || customWallpapers.isNotEmpty()
+
+    val previewCustom = remember(previewId, customWallpapers) {
+        previewId?.let { id -> customWallpapers.firstOrNull { it.id == id } }
     }
-    val galleryState = key(category) {
-        rememberLazyGridState(initialFirstVisibleItemIndex = visibleWallpapers.indexOf(current).coerceAtLeast(0))
+    val previewBuiltIn = remember(previewId, previewCustom) {
+        val id = previewId ?: return@remember null
+        if (previewCustom != null || HomeWallpaperSelection.isCustomId(id)) null else HomeWallpaper.fromId(id)
+    }
+    val isPreviewing = previewCustom != null || previewBuiltIn != null
+    var previewReady by remember(previewId) {
+        mutableStateOf(previewCustom == null && previewBuiltIn?.image == null)
+    }
+    var previewFailed by remember(previewId) { mutableStateOf(false) }
+
+    val close = { if (!saving && !importing) onDismiss() }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null || onImportCustom == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importing = true
+            importFailed = false
+            saveFailed = false
+            try {
+                val imported = onImportCustom(uri)
+                previewId = imported.id
+            } catch (_: IOException) {
+                importFailed = true
+            } catch (_: RuntimeException) {
+                importFailed = true
+            } finally {
+                importing = false
+            }
+        }
+    }
+
+    val selectedCategory = remember(activeFilter) {
+        HomeWallpaperCategory.entries.firstOrNull { it.name.lowercase() == activeFilter }
+    }
+    val showCustomSection = supportsCustom && (activeFilter == FILTER_ALL || activeFilter == FILTER_CUSTOM)
+    val visibleBuiltIn = remember(activeFilter, selectedCategory) {
+        when (activeFilter) {
+            FILTER_CUSTOM -> emptyList()
+            FILTER_ALL -> HomeWallpaper.entries
+            else -> HomeWallpaper.entries.filter { it.category == selectedCategory }
+        }
+    }
+    val initialGridIndex = remember(activeFilter, visibleBuiltIn, customWallpapers, selectedId, onImportCustom) {
+        val addOffset = if (showCustomSection && onImportCustom != null) 1 else 0
+        if (showCustomSection) {
+            val customIndex = customWallpapers.indexOfFirst { it.id == selectedId }
+            if (customIndex >= 0) return@remember addOffset + customIndex
+        }
+        val builtInIndex = visibleBuiltIn.indexOfFirst { it.id == selectedId }
+        if (builtInIndex >= 0) {
+            val customOffset = if (showCustomSection) addOffset + customWallpapers.size else 0
+            customOffset + builtInIndex
+        } else {
+            0
+        }
+    }
+    val galleryState = key(activeFilter) {
+        rememberLazyGridState(initialFirstVisibleItemIndex = initialGridIndex.coerceAtLeast(0))
     }
     val colors = MiuixTheme.colorScheme
 
+    val sheetTitle = when {
+        previewCustom != null -> stringResource(R.string.home_wallpaper_custom_name)
+        previewBuiltIn != null -> stringResource(previewBuiltIn.title)
+        else -> stringResource(R.string.home_wallpaper_title)
+    }
+
     MiuixBottomSheet(
         show = true,
-        title = stringResource(if (preview == null) R.string.home_wallpaper_title else preview.title),
-        startAction = if (preview != null) {
+        title = sheetTitle,
+        startAction = if (isPreviewing) {
             {
                 IconButton(
                     onClick = {
@@ -146,12 +259,37 @@ fun HomeWallpaperPicker(
             }
         } else null,
         endAction = {
-            IconButton(onClick = close, enabled = !saving) {
-                Icon(
-                    painterResource(R.drawable.icons_close),
-                    stringResource(R.string.cancel),
-                    tint = colors.onSurface,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (previewCustom != null && onDeleteCustom != null) {
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                saving = true
+                                try {
+                                    onDeleteCustom(previewCustom.id)
+                                    previewId = null
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        },
+                        enabled = !saving,
+                        modifier = Modifier.testTag("home_wallpaper_delete_custom"),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.icons_trash),
+                            stringResource(R.string.home_wallpaper_delete_custom),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                IconButton(onClick = close, enabled = !saving && !importing) {
+                    Icon(
+                        painterResource(R.drawable.icons_close),
+                        stringResource(R.string.cancel),
+                        tint = colors.onSurface,
+                    )
+                }
             }
         },
         onDismissRequest = close,
@@ -159,7 +297,7 @@ fun HomeWallpaperPicker(
         contentFadeHeight = 8.dp,
         modifier = Modifier.testTag("home_wallpaper_picker"),
     ) { padding ->
-        BackHandler(enabled = preview != null && !saving) { previewId = null }
+        BackHandler(enabled = isPreviewing && !saving) { previewId = null }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -168,12 +306,19 @@ fun HomeWallpaperPicker(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = stringResource(if (preview == null) R.string.home_wallpaper_description else R.string.home_wallpaper_preview),
+                text = stringResource(if (!isPreviewing) R.string.home_wallpaper_description else R.string.home_wallpaper_preview),
                 fontSize = 13.5.sp,
                 color = colors.onSurfaceVariantSummary,
             )
 
-            if (preview == null) {
+            if (!isPreviewing) {
+                if (importFailed) {
+                    Text(
+                        text = stringResource(R.string.home_wallpaper_import_error),
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -182,16 +327,25 @@ fun HomeWallpaperPicker(
                 ) {
                     WallpaperFilterChip(
                         label = stringResource(R.string.home_wallpaper_all),
-                        selected = category == null,
+                        selected = activeFilter == FILTER_ALL,
                         modifier = Modifier.testTag("home_wallpaper_filter:all"),
-                        onClick = { category = null },
+                        onClick = { activeFilter = FILTER_ALL },
                     )
+                    if (supportsCustom) {
+                        WallpaperFilterChip(
+                            label = stringResource(R.string.home_wallpaper_custom),
+                            selected = activeFilter == FILTER_CUSTOM,
+                            modifier = Modifier.testTag("home_wallpaper_filter:custom"),
+                            onClick = { activeFilter = FILTER_CUSTOM },
+                        )
+                    }
                     HomeWallpaperCategory.entries.forEach { option ->
+                        val filterKey = option.name.lowercase()
                         WallpaperFilterChip(
                             label = stringResource(option.title),
-                            selected = category == option,
-                            modifier = Modifier.testTag("home_wallpaper_filter:${option.name.lowercase()}"),
-                            onClick = { category = option },
+                            selected = activeFilter == filterKey,
+                            modifier = Modifier.testTag("home_wallpaper_filter:$filterKey"),
+                            onClick = { activeFilter = filterKey },
                         )
                     }
                 }
@@ -206,11 +360,34 @@ fun HomeWallpaperPicker(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
                 ) {
-                    items(visibleWallpapers, key = { it.id }) { wallpaper ->
-                        WallpaperTile(wallpaper, wallpaper == current) { previewId = wallpaper.id }
+                    if (showCustomSection && onImportCustom != null) {
+                        item(key = "__add_custom__") {
+                            AddCustomWallpaperTile(
+                                busy = importing,
+                                onClick = {
+                                    importFailed = false
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    if (showCustomSection) {
+                        items(customWallpapers, key = { it.id }) { custom ->
+                            CustomWallpaperTile(
+                                custom = custom,
+                                isSelected = custom.id == selectedId,
+                                onClick = { previewId = custom.id },
+                            )
+                        }
+                    }
+                    items(visibleBuiltIn, key = { it.id }) { wallpaper ->
+                        WallpaperTile(wallpaper, wallpaper.id == selectedId) { previewId = wallpaper.id }
                     }
                 }
             } else {
+                val activePreviewId = previewCustom?.id ?: previewBuiltIn!!.id
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -218,18 +395,30 @@ fun HomeWallpaperPicker(
                         .clip(TeakContinuousCornerShape(22.dp))
                         .background(colors.surfaceContainer)
                         .testTag(
-                            if (previewReady && !previewFailed) "home_wallpaper_preview:${preview.id}"
-                            else "home_wallpaper_loading_preview:${preview.id}",
+                            if (previewReady && !previewFailed) "home_wallpaper_preview:$activePreviewId"
+                            else "home_wallpaper_loading_preview:$activePreviewId",
                         ),
                 ) {
-                    HomeWallpaperImage(
-                        preview,
-                        Modifier.fillMaxSize(),
-                        onReady = {
-                            previewReady = true
-                            previewFailed = !it
-                        },
-                    )
+                    if (previewCustom != null) {
+                        HomeWallpaperImage(
+                            wallpaperId = previewCustom.id,
+                            customFile = previewCustom.file,
+                            modifier = Modifier.fillMaxSize(),
+                            onReady = {
+                                previewReady = true
+                                previewFailed = !it
+                            },
+                        )
+                    } else if (previewBuiltIn != null) {
+                        HomeWallpaperImage(
+                            previewBuiltIn,
+                            Modifier.fillMaxSize(),
+                            onReady = {
+                                previewReady = true
+                                previewFailed = !it
+                            },
+                        )
+                    }
                     if (!previewReady) {
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
                     }
@@ -242,7 +431,7 @@ fun HomeWallpaperPicker(
                             color = colors.onSurface,
                         )
                     }
-                    if (preview == HomeWallpaper.NONE) {
+                    if (previewBuiltIn == HomeWallpaper.NONE) {
                         Icon(
                             painterResource(R.drawable.icons_wallpaper),
                             null,
@@ -253,7 +442,7 @@ fun HomeWallpaperPicker(
                         )
                     }
                 }
-                preview.sourceUrl?.let { source ->
+                previewBuiltIn?.sourceUrl?.let { source ->
                     TextButton(
                         onClick = { uriHandler.openUri(source) },
                         modifier = Modifier
@@ -261,7 +450,7 @@ fun HomeWallpaperPicker(
                             .testTag("home_wallpaper_credit"),
                     ) {
                         Text(
-                            "${preview.photographer} · Unsplash",
+                            "${previewBuiltIn.photographer} · Unsplash",
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             color = colors.onSurfaceVariantSummary,
@@ -281,7 +470,11 @@ fun HomeWallpaperPicker(
                             saving = true
                             saveFailed = false
                             try {
-                                onApply(preview)
+                                if (previewCustom != null && onApplyId != null) {
+                                    onApplyId(previewCustom.id)
+                                } else if (previewBuiltIn != null) {
+                                    if (onApplyId != null) onApplyId(previewBuiltIn.id) else onApply(previewBuiltIn)
+                                }
                                 onDismiss()
                             } catch (_: IOException) {
                                 saveFailed = true
@@ -328,6 +521,7 @@ private fun WallpaperFilterChip(
             .clip(Capsule())
             .background(if (selected) colors.primary else colors.surfaceContainer)
             .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(
@@ -345,6 +539,116 @@ private object WallpaperGalleryScrollConnection : NestedScrollConnection {
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
         Velocity(0f, available.y)
+}
+
+@Composable
+private fun AddCustomWallpaperTile(
+    busy: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(R.string.home_wallpaper_add_custom)
+    val colors = MiuixTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            onClick = onClick,
+            enabled = !busy,
+            shape = TeakContinuousCornerShape(22.dp),
+            color = colors.primary.copy(alpha = 0.10f),
+            border = BorderStroke(1.2.dp, colors.primary.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.7f)
+                .testTag("home_wallpaper_add_custom")
+                .semantics { contentDescription = label },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        strokeWidth = 2.5.dp,
+                        color = colors.primary,
+                    )
+                } else {
+                    Icon(
+                        painterResource(R.drawable.icons_add_tab),
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                        tint = colors.primary,
+                    )
+                }
+            }
+        }
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = colors.primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun CustomWallpaperTile(
+    custom: CustomHomeWallpaper,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val title = stringResource(R.string.home_wallpaper_custom_name)
+    val colors = MiuixTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            onClick = onClick,
+            shape = TeakContinuousCornerShape(22.dp),
+            border = BorderStroke(
+                if (isSelected) 2.5.dp else 0.8.dp,
+                if (isSelected) colors.primary else colors.dividerLine,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.7f)
+                .testTag("home_wallpaper_option:${custom.id}")
+                .semantics {
+                    selected = isSelected
+                    contentDescription = title
+                },
+        ) {
+            Box {
+                HomeWallpaperImage(
+                    wallpaperId = custom.id,
+                    customFile = custom.file,
+                    modifier = Modifier.fillMaxSize(),
+                    thumbnail = true,
+                )
+                if (isSelected) {
+                    Surface(
+                        color = colors.primary,
+                        contentColor = colors.onPrimary,
+                        shape = Capsule(),
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .align(Alignment.BottomEnd),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.icons_check),
+                            stringResource(R.string.home_wallpaper_selected),
+                            Modifier
+                                .padding(4.dp)
+                                .size(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            text = title,
+            fontSize = 12.sp,
+            color = colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable

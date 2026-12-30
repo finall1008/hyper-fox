@@ -1,8 +1,6 @@
 package org.midorinext.android.ui.extensions
 
 import android.util.Log
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -18,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -55,7 +55,7 @@ import mozilla.components.concept.engine.window.WindowRequest
 import mozilla.components.feature.tabs.TabsUseCases
 import mozilla.components.lib.state.ext.flow
 import org.midorinext.android.R
-import org.mozilla.geckoview.GeckoView
+import org.midorinext.android.ui.browser.mozaccompose.configureHighRefreshTextureBackend
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -270,11 +270,13 @@ fun ExtensionPopupSheet(
             val renderSession = activePopup?.session
             if (renderSession != null) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .preferredFrameRate(FrameRateCategory.High),
                     factory = { context ->
                         viewModel.engine.createView(context).asView().apply {
                             isNestedScrollingEnabled = true
-                            findPopupGeckoView(this)?.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
+                            configureHighRefreshTextureBackend(this)
                         }
                     },
                     update = { view ->
@@ -290,10 +292,4 @@ fun ExtensionPopupSheet(
             }
         }
     }
-}
-
-private fun findPopupGeckoView(view: View): GeckoView? = when (view) {
-    is GeckoView -> view
-    is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findPopupGeckoView(view.getChildAt(it)) }
-    else -> null
 }

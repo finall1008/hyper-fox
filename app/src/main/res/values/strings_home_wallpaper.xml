@@ -31,4 +31,11 @@
     <string name="home_wallpaper_pink">Pink</string>
     <string name="home_wallpaper_sand">Sand</string>
     <string name="home_wallpaper_brown">Brown</string>
+    <string name="home_wallpaper_custom">Custom</string>
+    <string name="home_wallpaper_custom_name">Custom background</string>
+    <string name="home_wallpaper_add_custom">Add photo</string>
+    <string name="home_wallpaper_add_from_gallery">Choose from gallery</string>
+    <string name="home_wallpaper_add_from_gallery_desc">Use your own photo as the homepage background</string>
+    <string name="home_wallpaper_delete_custom">Delete custom background</string>
+    <string name="home_wallpaper_import_error">Unable to import this image. Try another photo.</string>
 </resources>

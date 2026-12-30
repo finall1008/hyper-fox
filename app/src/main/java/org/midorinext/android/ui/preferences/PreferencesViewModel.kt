@@ -1,5 +1,6 @@
 package org.midorinext.android.ui.preferences
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -8,13 +9,17 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import org.midorinext.android.preferences.app.*
 import org.midorinext.android.usecases.MidoriUseCases
+import org.midorinext.android.newtab.CustomHomeWallpaper
 import org.midorinext.android.newtab.HomeSection
 import org.midorinext.android.newtab.HomeWallpaper
+import org.midorinext.android.newtab.HomeWallpaperRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -37,11 +42,13 @@ import javax.inject.Inject
 @HiltViewModel
 class PreferencesViewModel @Inject constructor(
     private val appPreferencesRepository: AppPreferencesRepository,
+    private val homeWallpaperRepository: HomeWallpaperRepository,
     private val permissionsStorage: GeckoSitePermissionsStorage,
     private val store: BrowserStore,
     tabsUseCases: TabsUseCases,
     MidoriUseCases: MidoriUseCases
 ) : ViewModel() {
+    val customWallpapers: StateFlow<List<CustomHomeWallpaper>> = homeWallpaperRepository.customWallpapers
     val appPreferences = appPreferencesRepository.flow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
@@ -115,6 +122,29 @@ class PreferencesViewModel @Inject constructor(
     suspend fun updateHomeWallpaper(wallpaper: HomeWallpaper) {
         appPreferencesRepository.updateHomeWallpaper(wallpaper)
     }
+
+    suspend fun updateHomeWallpaperId(wallpaperId: String) {
+        appPreferencesRepository.updateHomeWallpaperId(wallpaperId)
+    }
+
+    suspend fun importCustomWallpaper(uri: Uri): CustomHomeWallpaper =
+        homeWallpaperRepository.importCustomWallpaper(uri)
+
+    suspend fun importAndApplyCustomWallpaper(uri: Uri): CustomHomeWallpaper {
+        val imported = homeWallpaperRepository.importCustomWallpaper(uri)
+        appPreferencesRepository.updateHomeWallpaperId(imported.id)
+        return imported
+    }
+
+    suspend fun deleteCustomWallpaper(wallpaperId: String) {
+        if (appPreferences.value.homeWallpaperId == wallpaperId) {
+            appPreferencesRepository.updateHomeWallpaper(HomeWallpaper.NONE)
+        }
+        homeWallpaperRepository.deleteCustomWallpaper(wallpaperId)
+    }
+
+    fun resolveCustomWallpaperFile(wallpaperId: String): File? =
+        homeWallpaperRepository.resolveCustomFile(wallpaperId)
 
     fun updateOpenBlankNewTab(enabled: Boolean) {
         viewModelScope.launch { appPreferencesRepository.updateOpenBlankNewTab(enabled) }

@@ -1,6 +1,7 @@
 package org.midorinext.android.ui.browser
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
@@ -18,7 +19,8 @@ import mozilla.components.concept.engine.EngineView
 
 private const val SAMPLE_WIDTH = 24
 private const val SAMPLE_HEIGHT = 32
-private const val PERIODIC_POLL_MS = 1400L
+private const val PERIODIC_POLL_MS = 1800L
+private const val SCROLL_QUIET_WINDOW_MS = 650L
 
 internal fun findTextureView(view: View): TextureView? = when (view) {
     is TextureView -> view
@@ -115,6 +117,7 @@ internal fun rememberSampledPageTopColor(
     themeColor: Int?,
     fallbackColor: Color,
     enabled: Boolean,
+    lastScrollTimestampMs: () -> Long = { 0L },
 ): Color {
     var sampledColor by remember(url) {
         mutableStateOf(themeColor?.let(::Color))
@@ -150,11 +153,19 @@ internal fun rememberSampledPageTopColor(
         sampleEngineViewTopColor(engineView)?.let { sampledColor = it }
     }
 
-    // Low-frequency foreground poll so sticky-header color shifts while scrolling stay matched.
+    // Low-frequency foreground poll so sticky-header color shifts stay matched without ever
+    // stalling the UI/RenderThread with TextureView.getBitmap() during an active scroll or fling.
     LaunchedEffect(engineView, url, enabled) {
         if (!enabled || engineView == null) return@LaunchedEffect
         while (isActive) {
             delay(PERIODIC_POLL_MS)
+            val elapsedSinceScroll = SystemClock.uptimeMillis() - lastScrollTimestampMs()
+            if (elapsedSinceScroll < SCROLL_QUIET_WINDOW_MS) {
+                delay((SCROLL_QUIET_WINDOW_MS - elapsedSinceScroll).coerceAtLeast(100L))
+                if (SystemClock.uptimeMillis() - lastScrollTimestampMs() < SCROLL_QUIET_WINDOW_MS) {
+                    continue
+                }
+            }
             withFrameNanos { }
             sampleEngineViewTopColor(engineView)?.let { sampledColor = it }
         }

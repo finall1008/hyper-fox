@@ -441,6 +441,7 @@ private fun SignedInProfileCard(state: FirefoxSyncUiState) {
     val displayName = state.displayName.ifBlank {
         state.email.ifBlank { stringResource(R.string.hyperfox_sync_default_name) }
     }
+    var avatarLoaded by remember(state.avatarUrl) { mutableStateOf(false) }
 
     HyperCard(
         horizontalMargin = 0.dp,
@@ -458,19 +459,22 @@ private fun SignedInProfileCard(state: FirefoxSyncUiState) {
                     .background(colors.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (!state.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = state.avatarUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
+                if (!avatarLoaded) {
                     Text(
                         text = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.primary,
+                    )
+                }
+                if (!state.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = state.avatarUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onSuccess = { avatarLoaded = true },
+                        onError = { avatarLoaded = false },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }

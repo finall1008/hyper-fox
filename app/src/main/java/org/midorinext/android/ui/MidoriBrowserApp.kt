@@ -157,30 +157,30 @@ fun MidoriBrowserApp(
         }
     } }
 
-    HyperFoxTheme(
-        darkTheme = darkTheme,
-        privacy = if (trayIsVisible) trayPrivacy ?: isPrivate else isPrivate,
-        updateSystemBars = true,
+    CompositionLocalProvider(
+        LocalFirefoxSyncUiState provides firefoxSyncUiState,
+        LocalFirefoxSyncActions provides firefoxSyncActions,
     ) {
-        if (showOnboarding) {
-            val searchEngine = SearchEngines.resolve(preferences.searchEngine)
-            MidoriOnboarding(
-                toolbarPosition = resolvedToolbarPosition,
-                onToolbarPositionSelected = applicationViewModel::updateToolbarPosition,
-                blockingLevel = adBlockConfiguration.level,
-                onBlockingLevelSelected = applicationViewModel::updateBlockingLevel,
-                searchEngine = searchEngine,
-                onSearchEngineSelected = applicationViewModel::updateSearchEngine,
-                onComplete = {
-                    onboardingPreferences.edit().putBoolean(onboardingKey, false).apply()
-                    showOnboarding = false
-                }
-            )
-        } else {
-            CompositionLocalProvider(
-                LocalFirefoxSyncUiState provides firefoxSyncUiState,
-                LocalFirefoxSyncActions provides firefoxSyncActions,
-            ) {
+        HyperFoxTheme(
+            darkTheme = darkTheme,
+            privacy = if (trayIsVisible) trayPrivacy ?: isPrivate else isPrivate,
+            updateSystemBars = true,
+        ) {
+            if (showOnboarding) {
+                val searchEngine = SearchEngines.resolve(preferences.searchEngine)
+                MidoriOnboarding(
+                    toolbarPosition = resolvedToolbarPosition,
+                    onToolbarPositionSelected = applicationViewModel::updateToolbarPosition,
+                    blockingLevel = adBlockConfiguration.level,
+                    onBlockingLevelSelected = applicationViewModel::updateBlockingLevel,
+                    searchEngine = searchEngine,
+                    onSearchEngineSelected = applicationViewModel::updateSearchEngine,
+                    onComplete = {
+                        onboardingPreferences.edit().putBoolean(onboardingKey, false).apply()
+                        showOnboarding = false
+                    }
+                )
+            } else {
                 Scaffold(
                     modifier = Modifier.imePadding(),
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),

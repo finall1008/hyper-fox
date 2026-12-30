@@ -15,6 +15,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +68,7 @@ internal fun BrowserMenuSyncCard(
     }
 
     val deviceCount = syncState.syncedDevices.size
+    var avatarLoaded by remember(syncState.avatarUrl) { mutableStateOf(false) }
 
     Row(
         modifier = modifier
@@ -83,23 +88,28 @@ internal fun BrowserMenuSyncCard(
                 .background(colors.primary.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            if (syncState.signedIn && !syncState.avatarUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = syncState.avatarUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape),
-                )
-            } else if (syncState.signedIn) {
-                val initial = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
-                Text(
-                    text = initial,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.primary,
-                )
+            if (syncState.signedIn) {
+                if (!avatarLoaded) {
+                    val initial = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+                    Text(
+                        text = initial,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primary,
+                    )
+                }
+                if (!syncState.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = syncState.avatarUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onSuccess = { avatarLoaded = true },
+                        onError = { avatarLoaded = false },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape),
+                    )
+                }
             } else {
                 Icon(
                     painter = painterResource(R.drawable.icons_account),
@@ -131,7 +141,12 @@ internal fun BrowserMenuSyncCard(
             )
         }
 
-        if (syncState.signedIn && deviceCount > 0 && !syncState.needsReauth) {
+        if (syncState.signedIn && !syncState.needsReauth) {
+            val badgeText = when {
+                syncState.syncing -> stringResource(R.string.hyperfox_sync_syncing)
+                deviceCount > 0 -> stringResource(R.string.hyperfox_b_sync_connected_devices, deviceCount)
+                else -> stringResource(R.string.sync_on)
+            }
             Box(
                 modifier = Modifier
                     .clip(Capsule())
@@ -139,7 +154,7 @@ internal fun BrowserMenuSyncCard(
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.hyperfox_b_sync_connected_devices, deviceCount),
+                    text = badgeText,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = colors.primary,

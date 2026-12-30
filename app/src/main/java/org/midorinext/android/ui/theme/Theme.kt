@@ -322,22 +322,24 @@ fun HyperFoxTheme(
         else -> lightColorScheme
     }
 
-    TeakTheme(
-        dark = effectiveDark,
-        lightColors = lightMiuix,
-        darkColors = darkMiuix,
-        materialColors = materialColors,
-        blurEnabled = effectiveBlur,
-        refractionEnabled = effectiveBlur,
+    // Provide theme/motion locals OUTSIDE TeakTheme so root-hosted modals/bottom sheets inside
+    // TeakModalHost inherit the same values as page content.
+    CompositionLocalProvider(
+        LocalMidoriTheme provides themeState,
+        LocalHyperFoxTheme provides themeState,
+        LocalReduceMotion provides reduceMotion,
     ) {
-        if (updateSystemBars && !view.isInEditMode) {
-            SyncSystemBars(lightIcons = !effectiveDark)
-        }
-        CompositionLocalProvider(
-            LocalMidoriTheme provides themeState,
-            LocalHyperFoxTheme provides themeState,
-            LocalReduceMotion provides reduceMotion,
+        TeakTheme(
+            dark = effectiveDark,
+            lightColors = lightMiuix,
+            darkColors = darkMiuix,
+            materialColors = materialColors,
+            blurEnabled = effectiveBlur,
+            refractionEnabled = effectiveBlur,
         ) {
+            if (updateSystemBars && !view.isInEditMode) {
+                SyncSystemBars(lightIcons = !effectiveDark)
+            }
             content()
         }
     }

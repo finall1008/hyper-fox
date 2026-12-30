@@ -7,6 +7,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,6 +17,19 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 @Stable
 class AdvancedMaterialDialogBlurHostState {
     internal val dialogs = mutableStateMapOf<Any, RetainedMiuixDialog>()
+    private var activeBackdropConsumers by mutableIntStateOf(0)
+
+    /** True while any root-hosted dialog, bottom sheet, or anchored glass menu is sampling the backdrop. */
+    val hasActiveModalBackdropConsumer: Boolean
+        get() = activeBackdropConsumers > 0 || dialogs.isNotEmpty()
+
+    internal fun acquireBackdropConsumer() {
+        activeBackdropConsumers += 1
+    }
+
+    internal fun releaseBackdropConsumer() {
+        activeBackdropConsumers = (activeBackdropConsumers - 1).coerceAtLeast(0)
+    }
 
     internal fun present(key: Any, request: MiuixDialogRequest) {
         val existing = dialogs[key]

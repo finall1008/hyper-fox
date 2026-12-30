@@ -85,6 +85,8 @@ class NativeHomeViewModel @Inject constructor(
 
     fun cachedWallpaper(wallpaper: HomeWallpaper) = wallpapers.cached(wallpaper)
     suspend fun loadWallpaper(wallpaper: HomeWallpaper) = wallpapers.load(wallpaper)
+    fun cachedWallpaper(wallpaperId: String) = wallpapers.cached(wallpaperId)
+    suspend fun loadWallpaper(wallpaperId: String) = wallpapers.load(wallpaperId)
 
     val thumbnailStorage get() = thumbnailProvider.get()
     fun updateThumbnail(tabId: String, bitmap: Bitmap) {

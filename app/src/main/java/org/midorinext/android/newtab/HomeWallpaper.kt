@@ -4,6 +4,51 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.ColorInt
 import androidx.annotation.StringRes
 import org.midorinext.android.R
+import java.io.File
+
+data class CustomHomeWallpaper(
+    val id: String,
+    val file: File,
+    val addedAtMs: Long,
+)
+
+sealed interface HomeWallpaperSelection {
+    val id: String
+
+    data class BuiltIn(val wallpaper: HomeWallpaper) : HomeWallpaperSelection {
+        override val id: String get() = wallpaper.id
+    }
+
+    data class Custom(override val id: String, val fileName: String) : HomeWallpaperSelection
+
+    companion object {
+        const val CUSTOM_PREFIX = "custom:"
+        private val safeFileNamePattern = Regex("^[A-Za-z0-9._-]+$")
+
+        fun isCustomId(id: String): Boolean = extractCustomFileName(id) != null
+
+        fun customIdForFileName(fileName: String): String {
+            require(isSafeFileName(fileName)) { "Invalid custom wallpaper file name: $fileName" }
+            return "$CUSTOM_PREFIX$fileName"
+        }
+
+        fun extractCustomFileName(id: String): String? {
+            if (!id.startsWith(CUSTOM_PREFIX)) return null
+            val fileName = id.removePrefix(CUSTOM_PREFIX)
+            return fileName.takeIf(::isSafeFileName)
+        }
+
+        private fun isSafeFileName(fileName: String): Boolean =
+            fileName.isNotEmpty() &&
+                fileName != "." &&
+                fileName != ".." &&
+                !fileName.contains("..") &&
+                safeFileNamePattern.matches(fileName)
+
+        fun fromId(id: String): HomeWallpaperSelection =
+            extractCustomFileName(id)?.let { Custom(id, it) } ?: BuiltIn(HomeWallpaper.fromId(id))
+    }
+}
 
 enum class HomeWallpaperCategory(@StringRes val title: Int) {
     COLORS(R.string.home_wallpaper_colors),

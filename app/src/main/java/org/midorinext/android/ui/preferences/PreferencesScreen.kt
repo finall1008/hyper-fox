@@ -6,6 +6,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -41,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +75,7 @@ import com.aritxonly.teak.common.modal.TextButton
 import com.aritxonly.teak.common.settings.TeakSettingsCard
 import com.aritxonly.teak.common.settings.TeakSettingsPage
 import com.aritxonly.teak.common.settings.TeakSettingsSwitchRow
+import kotlinx.coroutines.launch
 import mozilla.components.concept.engine.translate.Language
 import mozilla.components.concept.engine.translate.LanguageModel
 import mozilla.components.concept.engine.translate.LanguageSetting
@@ -80,6 +85,7 @@ import org.midorinext.android.BuildConfig
 import org.midorinext.android.R
 import org.midorinext.android.newtab.HomeSection
 import org.midorinext.android.newtab.HomeWallpaper
+import org.midorinext.android.newtab.HomeWallpaperSelection
 import org.midorinext.android.preferences.app.AppPreferences
 import org.midorinext.android.preferences.app.Appearance
 import org.midorinext.android.preferences.app.DownloadRemovalBehavior
@@ -329,6 +335,7 @@ private fun FirefoxAccountEntryCard(
         state.lastSyncedAtMs > 0L -> DateUtils.getRelativeTimeSpanString(state.lastSyncedAtMs).toString()
         else -> stringResource(R.string.hyperfox_sync_never_synced)
     }
+    var avatarLoaded by remember(state.avatarUrl) { mutableStateOf(false) }
 
     HyperCard(
         horizontalMargin = 0.dp,
@@ -347,20 +354,25 @@ private fun FirefoxAccountEntryCard(
                     .background(colors.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (state.signedIn && !state.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = state.avatarUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else if (state.signedIn) {
-                    Text(
-                        text = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.primary,
-                    )
+                if (state.signedIn) {
+                    if (!avatarLoaded) {
+                        Text(
+                            text = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary,
+                        )
+                    }
+                    if (!state.avatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = state.avatarUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            onSuccess = { avatarLoaded = true },
+                            onError = { avatarLoaded = false },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 } else {
                     Icon(
                         painter = painterResource(R.drawable.icons_account),
@@ -431,19 +443,44 @@ internal fun searchEngineName(engine: SearchEnginePreference): String =
 @Composable
 fun HomepageSettingsScreen(viewModel: PreferencesViewModel = hiltViewModel()) {
     val preferences by viewModel.appPreferences.collectAsStateWithLifecycle()
+    val customWallpapers by viewModel.customWallpapers.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var showWallpapers by rememberSaveable { mutableStateOf(false) }
-    val wallpaper = HomeWallpaper.fromId(preferences.homeWallpaperId)
+    var importError by remember { mutableStateOf(false) }
+    val wallpaperId = preferences.homeWallpaperId
+    val isCustomWallpaper = HomeWallpaperSelection.isCustomId(wallpaperId)
+    val currentCustomFile = remember(wallpaperId, customWallpapers) {
+        customWallpapers.firstOrNull { it.id == wallpaperId }?.file
+            ?: viewModel.resolveCustomWallpaperFile(wallpaperId)
+    }
+    val builtInWallpaper = HomeWallpaper.fromId(wallpaperId)
+    val wallpaperDescription = if (isCustomWallpaper && currentCustomFile != null) {
+        stringResource(R.string.home_wallpaper_custom_name)
+    } else {
+        stringResource(builtInWallpaper.title)
+    }
+    val galleryPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importError = false
+            runCatching { viewModel.importAndApplyCustomWallpaper(uri) }
+                .onFailure { importError = true }
+        }
+    }
 
     PreferenceScreenScaffold(title = stringResource(R.string.settings_homepage_title)) {
         item(key = "home_wallpaper") {
             TeakSettingsCard {
                 PreferenceRow(
                     label = R.string.home_wallpaper_title,
-                    description = stringResource(wallpaper.title),
+                    description = wallpaperDescription,
                     modifier = Modifier.testTag("home_wallpaper_settings"),
                     trailing = {
                         HomeWallpaperImage(
-                            wallpaper = wallpaper,
+                            wallpaperId = wallpaperId,
+                            customFile = currentCustomFile,
                             modifier = Modifier
                                 .size(width = 76.dp, height = 52.dp)
                                 .clip(TeakContinuousCornerShape(12.dp)),
@@ -451,6 +488,22 @@ fun HomepageSettingsScreen(viewModel: PreferencesViewModel = hiltViewModel()) {
                         )
                     },
                     onClicked = { showWallpapers = true },
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                PreferenceRow(
+                    label = R.string.home_wallpaper_add_from_gallery,
+                    description = stringResource(
+                        if (importError) R.string.home_wallpaper_import_error
+                        else R.string.home_wallpaper_add_from_gallery_desc,
+                    ),
+                    leadingIcon = R.drawable.icons_wallpaper,
+                    modifier = Modifier.testTag("home_wallpaper_pick_custom"),
+                    onClicked = {
+                        importError = false
+                        galleryPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
                 )
             }
         }
@@ -522,9 +575,14 @@ fun HomepageSettingsScreen(viewModel: PreferencesViewModel = hiltViewModel()) {
 
     if (showWallpapers) {
         HomeWallpaperPicker(
-            current = wallpaper,
+            current = builtInWallpaper,
+            selectedId = wallpaperId,
+            customWallpapers = customWallpapers,
             onDismiss = { showWallpapers = false },
             onApply = viewModel::updateHomeWallpaper,
+            onApplyId = viewModel::updateHomeWallpaperId,
+            onImportCustom = viewModel::importCustomWallpaper,
+            onDeleteCustom = viewModel::deleteCustomWallpaper,
         )
     }
 }

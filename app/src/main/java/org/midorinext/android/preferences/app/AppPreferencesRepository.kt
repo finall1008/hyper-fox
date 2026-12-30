@@ -203,7 +203,11 @@ class AppPreferencesRepository internal constructor(
     }
 
     suspend fun updateHomeWallpaper(wallpaper: HomeWallpaper) {
-        datastore.updateData { it.toBuilder().setHomeWallpaperId(wallpaper.id).build() }
+        updateHomeWallpaperId(wallpaper.id)
+    }
+
+    suspend fun updateHomeWallpaperId(wallpaperId: String) {
+        datastore.updateData { it.toBuilder().setHomeWallpaperId(wallpaperId).build() }
     }
 
     suspend fun updateSearchEngine(engine: SearchEnginePreference) {
