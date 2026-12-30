@@ -1,3 +1,10 @@
+## HyperFox 0.1.2
+
+- **120fps 高刷网页滑动优化**：拦截 GeckoView `TextureView` 每帧冗余的 `syncResumeResizeCompositor` 同步阻塞、开启 API 35+ 高刷新率类别与滑动速率上报，并在工具栏隐藏/滚动期间暂停全屏模糊重绘与状态栏截图采样，显著消除掉帧。
+- **修复底部菜单 Firefox 账号登录态显示异常**：提升 `LocalFirefoxSyncUiState` 与主题 `CompositionLocal` 作用域至 `TeakModalHost` 外层，修复已登录时底部菜单仍显示未登录的问题，并补充头像加载失败时的首字母占位兜底。
+- **主页自定义本地背景图片**：支持从系统相册导入本地图片作为主页壁纸（自动 EXIF 方向校正与安全缩放裁剪），在主页设置与壁纸选择器中可预览、切换和删除自定义背景。
+- **修复关闭所有标签页闪退并自动打开新标签页**：修复 `TeakPageScaffold` 大标题在标签空态切换时的 `IndexOutOfBoundsException` 测量崩溃；关闭全部标签页或最后一个标签页后不再退出，自动新建并切换至新标签页。
+
 ## HyperFox 0.1.1
 
 - **Firefox Sync 扫码配对兼容 Pairing V2**：支持桌面端新版 Firefox 生成的 `/pair?...#channel_id=...&channel_key=...&v=2` 配对二维码，修复扫码提示 `Invalid Firefox pairing QR code` 的问题。
