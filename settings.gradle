@@ -29,5 +29,6 @@ dependencyResolutionManagement {
         maven { url 'https://jitpack.io' }
     }
 }
-rootProject.name = "MidoriBrowserCompose"
+rootProject.name = "HyperFox"
 include ':app'
+include ':TeakUI'

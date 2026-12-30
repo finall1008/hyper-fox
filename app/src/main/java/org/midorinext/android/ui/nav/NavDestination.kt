@@ -46,8 +46,6 @@ sealed class NavDestination(
     object Privacy : NavDestination(match = "privacy")
     object AdBlockSettings : NavDestination(match = "settings/adblock")
     object AdBlockSites : NavDestination(match = "settings/adblock/sites")
-    object AdBlockTrackerSources : NavDestination(match = "settings/adblock/trackers")
-    object AdBlockAdSources : NavDestination(match = "settings/adblock/ads")
     object History : NavDestination(match = "history")
     object Extensions : NavDestination(match = "extensions")
     object AddonDetail : NavDestination(

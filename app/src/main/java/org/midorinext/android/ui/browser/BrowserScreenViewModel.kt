@@ -9,12 +9,10 @@ import org.midorinext.android.adblock.DesktopHostFilter
 import org.midorinext.android.adblock.BlockingLevel
 import org.midorinext.android.adblock.NativeContentBlockingFeature
 import org.midorinext.android.adblock.hostOf
-import org.midorinext.android.lite.LiteMode
 import org.midorinext.android.mozac.pdf.PagePrintEvents
 import org.midorinext.android.mozac.pdf.PagePrintFailure
 import org.midorinext.android.mozac.media.BackgroundPlaybackFeature
 import org.midorinext.android.pwa.WebAppRepository
-import org.midorinext.android.vpn.MidoriVpnFeature
 import org.midorinext.android.preferences.app.AppPreferencesRepository
 import org.midorinext.android.preferences.app.AppPreferencesSerializer
 import org.midorinext.android.storage.bookmarks.BookmarksRepository
@@ -89,8 +87,6 @@ class BrowserScreenViewModel @Inject constructor(
     private val desktopHostFilter: DesktopHostFilter,
     private val contentBlocking: NativeContentBlockingFeature,
     private val legacyHomeMigration: LegacyHomeMigration,
-    private val midoriVpnFeature: MidoriVpnFeature,
-    internal val liteMode: LiteMode,
 ): ViewModel() {
     private val bookmarksRepository by lazy { bookmarksRepositoryProvider.get() }
     private val webAppUseCases by lazy { webAppUseCasesProvider.get() }
@@ -480,15 +476,6 @@ class BrowserScreenViewModel @Inject constructor(
         }
     }
 
-    val isMidoriVpnEnabled = store.flow()
-        .map { it.extensions[MidoriVpnFeature.EXTENSION_ID]?.enabled != false }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = true,
-        )
-
     var showFindInPage by mutableStateOf(false)
         private set
 
@@ -803,26 +790,6 @@ class BrowserScreenViewModel @Inject constructor(
     fun updateShowFindInPage(show: Boolean) {
         toolbarState.updateVisibility(!show)
         showFindInPage = show
-    }
-
-    private var openingMidoriVpn: Job? = null
-
-    fun openMidoriVpn(onError: () -> Unit) {
-        if (openingMidoriVpn?.isActive == true) return
-        val privateMode = store.state.selectedTab?.content?.private == true
-        openingMidoriVpn = viewModelScope.launch {
-            val url = midoriVpnFeature.popupUrl(privateMode)
-            if (url == null) {
-                onError()
-                return@launch
-            }
-            val existing = store.state.tabs.firstOrNull { it.content.private == privateMode && it.content.url == url }
-            if (existing == null) {
-                tabsUseCases.addTab(url = url, private = privateMode)
-            } else {
-                tabsUseCases.selectTab(existing.id)
-            }
-        }
     }
 
     private fun WebExtensionState.toInstalledMenuExtension(): InstalledMenuExtension {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="card_security_code_setting">询问银行卡安全码</string>
+    <string name="card_security_code_title">输入安全码</string>
+    <string name="card_security_code_label">安全码（CVV）</string>
+    <string name="card_security_code_unavailable">当前内核版本暂不支持自动填充安全码。你可以直接在支付表单中输入 CVV，HyperFox 绝不会保存该信息。</string>
+    <string name="card_security_code_note">每次支付时输入 CVV。HyperFox 仅将其填入你选择的表单，绝不会保存或同步。</string>
+</resources>

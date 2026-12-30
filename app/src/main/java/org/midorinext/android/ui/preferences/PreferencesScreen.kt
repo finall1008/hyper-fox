@@ -206,7 +206,6 @@ fun PreferencesScreen(
         }
 
         SettingsSection(R.string.settings_group_about) {
-            org.midorinext.android.diagnostics.DiagnosticsPreference()
             AppDetailsPreference()
             val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
             SettingsNavRow(

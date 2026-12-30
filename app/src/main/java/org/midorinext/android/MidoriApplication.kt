@@ -14,7 +14,6 @@ import org.midorinext.android.mozac.GeckoPreferences
 import org.midorinext.android.mozac.BrowserSessionLifecycle
 import org.midorinext.android.mozac.awaitInitialBrowserContent
 import org.midorinext.android.adblock.AdBlockSettings
-import org.midorinext.android.adblock.AdBlockUpdateWorker
 import org.midorinext.android.adblock.AdBlockConfiguration
 import org.midorinext.android.adblock.NativeContentBlockingFeature
 import org.midorinext.android.mozac.media.BackgroundPlaybackFeature
@@ -26,8 +25,6 @@ import org.midorinext.android.preferences.app.migrateLegacyTabGroups
 import org.midorinext.android.storage.autofill.AutofillPreferenceState
 import org.midorinext.android.storage.history.HistoryRepository
 import org.midorinext.android.usecases.MidoriUseCases
-import org.midorinext.android.vpn.MidoriVpnFeature
-import org.midorinext.android.lite.LiteMode
 import org.midorinext.android.newtab.HomeFaviconRepository
 import org.midorinext.android.newtab.HomeWallpaper
 import org.midorinext.android.newtab.HomeWallpaperRepository
@@ -67,7 +64,6 @@ private const val READING_LIST_DATABASE_NAME = "reading_list_db"
 
 @HiltAndroidApp
 class MidoriApplication : Application(), Configuration.Provider {
-    @Inject lateinit var diagnostics: dagger.Lazy<org.midorinext.android.diagnostics.DiagnosticsController>
     @Inject lateinit var memoryBudget: BrowserMemoryBudget
     @Inject lateinit var engine: dagger.Lazy<Engine>
     @Inject lateinit var client: dagger.Lazy<Client>
@@ -85,14 +81,10 @@ class MidoriApplication : Application(), Configuration.Provider {
     @Inject lateinit var nativeContentBlockingFeature: dagger.Lazy<NativeContentBlockingFeature>
     @Inject lateinit var autofillPreferenceState: dagger.Lazy<AutofillPreferenceState>
     @Inject lateinit var historyRepository: dagger.Lazy<HistoryRepository>
-    @Inject lateinit var midoriVpnFeature: dagger.Lazy<MidoriVpnFeature>
-    @Inject lateinit var liteMode: dagger.Lazy<LiteMode>
     @Inject lateinit var browserIcons: dagger.Lazy<BrowserIcons>
     @Inject lateinit var homeFavicons: dagger.Lazy<HomeFaviconRepository>
     @Inject lateinit var homeWallpaper: dagger.Lazy<HomeWallpaperRepository>
     @Inject lateinit var addonManager: dagger.Lazy<mozilla.components.feature.addons.AddonManager>
-
-    @Inject internal lateinit var syncCoordinator: dagger.Lazy<org.midorinext.android.sync.SyncCoordinator>
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val postFirstFrameWorkStarted = AtomicBoolean(false)
@@ -125,17 +117,11 @@ class MidoriApplication : Application(), Configuration.Provider {
 
         setupLogging()
 
-        mozilla.components.lib.crash.CrashReporter.registerDeferredInitializer {
-            diagnostics.get().prepareGeckoCrashReporter()
-        }
-
         if (!isMainProcess()) {
             // Rust/AppServices and Gecko are owned by the browser process. Initializing them in
             // Gecko content and crash processes duplicates startup work and competes for CPU.
             return
         }
-
-        diagnostics.get().start()
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0
@@ -215,7 +201,6 @@ class MidoriApplication : Application(), Configuration.Provider {
         }
 
         StartupTiming.measure("native_blocker") { nativeContentBlockingFeature.get().start() }
-        liteMode.get().start()
 
         // TODO
         //  Should be removed in futur version, once mozilla has fully migrated
@@ -268,7 +253,6 @@ class MidoriApplication : Application(), Configuration.Provider {
         StartupTiming.mark("first_frame")
 
         applicationScope.launch {
-            org.midorinext.android.sync.SyncScheduler.start(this@MidoriApplication, syncCoordinator.get())
             mediaFeature.get().start()
             backgroundPlaybackFeature.get().start()
         }
@@ -276,13 +260,9 @@ class MidoriApplication : Application(), Configuration.Provider {
         applicationScope.launch {
             val contentDrawn = awaitInitialBrowserContent(store.get().flow(), nativeHomePainted = nativeHomeFrameDrawn)
             StartupTiming.mark(if (contentDrawn) "initial_content_loaded" else "maintenance_timeout")
-            if (contentDrawn) io.sentry.Sentry.reportFullyDisplayed()
             val preferences = withContext(Dispatchers.IO) { appPreferencesRepository.get().flow.first() }
             store.get().dispatch(TranslationsAction.SetTranslationsEnabledAction(!preferences.translationsDisabled))
-            // VPN registration is optional and can wait until the initial document is visible.
-            launch { midoriVpnFeature.get().install() }
             withContext(Dispatchers.IO) {
-                AdBlockUpdateWorker.schedule(this@MidoriApplication)
                 // Reading Mode and its Room database have been removed. Delete any data left by
                 // earlier versions without doing file-system work before the first frame.
                 deleteDatabase(READING_LIST_DATABASE_NAME)

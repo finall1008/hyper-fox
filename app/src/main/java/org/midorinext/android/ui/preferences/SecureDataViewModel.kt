@@ -74,13 +74,11 @@ class SecureDataViewModel @Inject constructor(
 
     fun deleteCard(guid: String) = launchOperation(DiagnosticOperation.SAVED_DATA_DELETE) {
         autofillStorage.deleteCreditCard(guid)
-        org.midorinext.android.sync.SyncLocalSignals.changed()
         refreshAutofill()
     }
 
     fun deleteAddress(guid: String) = launchOperation(DiagnosticOperation.SAVED_DATA_DELETE) {
         autofillStorage.deleteAddress(guid)
-        org.midorinext.android.sync.SyncLocalSignals.changed()
         refreshAutofill()
     }
 
@@ -101,7 +99,6 @@ class SecureDataViewModel @Inject constructor(
                 cardCvv = null,
             ),
         )
-        org.midorinext.android.sync.SyncLocalSignals.changed()
         refreshAutofill()
     }
 
@@ -120,7 +117,6 @@ class SecureDataViewModel @Inject constructor(
                 email = form.email.trim(),
             ),
         )
-        org.midorinext.android.sync.SyncLocalSignals.changed()
         refreshAutofill()
     }
 

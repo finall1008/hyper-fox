@@ -32,7 +32,6 @@ class HomeShortcutUiStateTest {
             removingFolderId = "removing-id"
             busy = true
             failed = true
-            adInfoKey = "ad-key"
         }
         val saved = with(HomeShortcutUiState.Saver) {
             requireNotNull(SaverScope { true }.save(original))
@@ -51,7 +50,6 @@ class HomeShortcutUiStateTest {
         assertEquals(original.removingFolderId, restored.removingFolderId)
         assertFalse(restored.busy)
         assertFalse(restored.failed)
-        assertNull(restored.adInfoKey)
     }
 
     @Test

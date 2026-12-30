@@ -4,12 +4,10 @@
 /.idea
 /local.properties
 /keystore.properties
-/sentry.properties
-/.sentryclirc
-/.env.sentry
 /fastlane/report.xml
 /.kotlin/
 /build/
+/TeakUI/build/
 /buildSrc/.gradle/
 /buildSrc/build/
 *.jks
@@ -19,12 +17,6 @@
 upload_certificate.pem
 deployment_cert.der
 /app/src/main/assets/extensions/*
-!/app/src/main/assets/extensions/midori_lite/
-!/app/src/main/assets/extensions/midori_sync/
-!/app/src/main/assets/extensions/midori_vpn/
+!/app/src/main/assets/extensions/readerview/
 /artifacts/
 /docs/
-
-/native/sync/target/
-/native/sync/core/target/
-/native/sync/core/Cargo.lock

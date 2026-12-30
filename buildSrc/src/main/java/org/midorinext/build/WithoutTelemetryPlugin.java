@@ -24,10 +24,11 @@ public final class WithoutTelemetryPlugin implements Plugin<Project> {
             task.setGroup("verification");
             task.setDescription("Verifies that Mozilla's telemetry SDK is excluded from both browser variants");
             task.doLast(ignored -> {
-                for (String name : java.util.List.of("originalPlaystoreDebugRuntimeClasspath", "originalPlaystoreReleaseRuntimeClasspath")) {
-                    project.getConfigurations().getByName(name).getResolvedConfiguration().getResolvedArtifacts().forEach(artifact -> {
-                        if (artifact.getModuleVersion().getId().getGroup().equals("org.mozilla.telemetry")) {
-                            throw new org.gradle.api.GradleException("Telemetry dependency remains: " + artifact.getModuleVersion().getId());
+                for (String name : java.util.List.of("debugRuntimeClasspath", "releaseRuntimeClasspath")) {
+                    project.getConfigurations().getByName(name).getIncoming().getResolutionResult().getAllComponents().forEach(component -> {
+                        if (component.getModuleVersion() != null
+                                && "org.mozilla.telemetry".equals(component.getModuleVersion().getGroup())) {
+                            throw new org.gradle.api.GradleException("Telemetry dependency remains: " + component.getModuleVersion());
                         }
                     });
                 }

@@ -48,7 +48,6 @@ import org.midorinext.android.ui.preferences.SavedPasswordsScreen
 import org.midorinext.android.ui.preferences.PrivacyScreen
 import org.midorinext.android.ui.preferences.AdBlockSettingsScreen
 import org.midorinext.android.ui.preferences.AdBlockSitesScreen
-import org.midorinext.android.ui.preferences.AdBlockSourcesScreen
 import org.midorinext.android.ui.tabs.TabsScreen
 import org.midorinext.android.ui.theme.LocalMidoriTheme
 import org.midorinext.android.ui.theme.MidoriBrowserTheme
@@ -239,13 +238,9 @@ fun MidoriNavHost(
         composable(NavDestination.AdBlockSettings.match) {
             AdBlockSettingsScreen(
                 onSites = { navController.navigate(NavDestination.AdBlockSites.route()) },
-                onTrackerSources = { navController.navigate(NavDestination.AdBlockTrackerSources.route()) },
-                onAdSources = { navController.navigate(NavDestination.AdBlockAdSources.route()) },
             )
         }
         composable(NavDestination.AdBlockSites.match) { AdBlockSitesScreen() }
-        composable(NavDestination.AdBlockTrackerSources.match) { AdBlockSourcesScreen(tracker = true) }
-        composable(NavDestination.AdBlockAdSources.match) { AdBlockSourcesScreen(tracker = false) }
         navigation(
             startDestination = NavDestination.Extensions.match,
             route = "extensions_graph",

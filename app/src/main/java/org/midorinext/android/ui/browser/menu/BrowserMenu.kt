@@ -36,11 +36,8 @@ import org.midorinext.android.ui.MidoriApplicationViewModel
 import org.midorinext.android.ui.animation.LocalReduceMotion
 import org.midorinext.android.ui.animation.MidoriMotion
 import org.midorinext.android.ui.browser.BrowserScreenViewModel
-import org.midorinext.android.ui.browser.liteStatusLabel
 import org.midorinext.android.ui.nav.NavDestination
 import mozilla.components.ui.icons.R as iconsR
-
-private const val SHOW_LITE_MODE_IN_MENU = false
 
 @Composable
 fun BrowserMenu(
@@ -55,8 +52,6 @@ fun BrowserMenu(
 
     if (expanded) {
         val currentUrl by viewModel.currentUrl.collectAsStateWithLifecycle()
-        val vpnEnabled by viewModel.isMidoriVpnEnabled.collectAsStateWithLifecycle()
-        val vpnOpenFailed = stringResource(R.string.extensions_error_action_actionable)
         val showQuitApp by applicationViewModel.showQuitApp.collectAsStateWithLifecycle()
         val extensions by viewModel.installedMenuExtensions.collectAsStateWithLifecycle()
         val context = LocalContext.current
@@ -101,45 +96,12 @@ fun BrowserMenu(
             }
             BrowserMenuMainContent(
                 showDefaultPrompt = !showPageActions && !defaultBrowser.isDefault && !defaultPromptDismissed,
-                vpnEnabled = vpnEnabled,
                 extensionCount = extensions.size,
                 onNavigate = openDestination,
-                onVpnClick = {
-                    afterDismiss {
-                        viewModel.openMidoriVpn { applicationViewModel.showSnackbar(vpnOpenFailed) }
-                    }
-                },
                 onSetDefault = { afterDismiss { defaultLauncher.launch(defaultBrowser.requestIntent()) } },
                 onDismissDefault = { defaultPromptDismissed = true },
-                liteMode = {
-                    if (SHOW_LITE_MODE_IN_MENU) {
-                        val tab by viewModel.selectedTabSnapshot.collectAsStateWithLifecycle()
-                        val liteState by viewModel.liteMode.state.collectAsStateWithLifecycle()
-                        BrowserMenuRow(
-                            text = stringResource(R.string.lite_mode_title),
-                            icon = R.drawable.icons_lite_mode,
-                            checked = liteState.enabled,
-                            enabled = liteState.loaded,
-                            trailing = {
-                                Text(
-                                    liteStatusLabel(liteState.statusFor(tab?.private == true)),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            },
-                            onClick = { viewModel.liteMode.setEnabled(!liteState.enabled) },
-                            modifier = Modifier.testTag("browser_menu_lite_mode"),
-                        )
-                    }
-                },
                 showPageActions = showPageActions,
                 pageActions = { if (showPageActions) PageActions(viewModel, afterDismiss) },
-                account = {
-                    BrowserMenuSyncCard(onClick = {
-                        afterDismiss {
-                            context.startActivity(android.content.Intent(context, org.midorinext.android.sync.SyncActivity::class.java))
-                        }
-                    })
-                },
                 moreOptions = {
                     BrowserMenuMoreOptions(expanded = showMoreOptions, onExpandedChange = { showMoreOptions = it }) {
                         BrowserPageShortcuts(

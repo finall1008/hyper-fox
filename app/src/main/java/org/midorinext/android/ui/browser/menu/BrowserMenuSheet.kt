@@ -80,13 +80,10 @@ internal fun BrowserMenuSheet(
 @Composable
 internal fun BrowserMenuMainContent(
     showDefaultPrompt: Boolean,
-    vpnEnabled: Boolean,
     extensionCount: Int,
     onNavigate: (NavDestination) -> Unit,
-    onVpnClick: () -> Unit,
     onSetDefault: () -> Unit,
     onDismissDefault: () -> Unit,
-    liteMode: @Composable () -> Unit = {},
     showPageActions: Boolean = false,
     pageActions: @Composable () -> Unit = {},
     moreOptions: @Composable () -> Unit = {},
@@ -100,14 +97,6 @@ internal fun BrowserMenuMainContent(
             onClick = { onNavigate(NavDestination.AdBlockSettings) },
             modifier = Modifier.testTag("browser_menu_protection"),
         )
-        BrowserMenuRow(
-            text = stringResource(R.string.menu_midori_vpn),
-            icon = R.drawable.icons_internet,
-            enabled = vpnEnabled,
-            onClick = onVpnClick,
-            modifier = Modifier.testTag("browser_menu_vpn"),
-        )
-        liteMode()
         BrowserMenuRow(
             text = stringResource(R.string.extensions_title),
             icon = R.drawable.icons_menu_extensions,

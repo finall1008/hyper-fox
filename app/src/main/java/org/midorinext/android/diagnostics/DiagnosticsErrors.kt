@@ -1,9 +1,6 @@
 package org.midorinext.android.diagnostics
 
-import io.sentry.Sentry
-import io.sentry.SentryEvent
-import io.sentry.SentryLevel
-import io.sentry.protocol.SentryException
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 
 internal enum class DiagnosticOperation {
@@ -22,23 +19,11 @@ internal enum class DiagnosticOperation {
 
 internal object DiagnosticsErrors {
     fun capture(error: Throwable, operation: DiagnosticOperation) {
-        if (error is CancellationException || !Sentry.isEnabled()) return
-        Sentry.captureEvent(SentryEvent(error).apply {
-            setTag("diagnostics.reporter", "midori_handled")
-            setTag("midori.operation", operation.name.lowercase(java.util.Locale.ROOT))
-        })
+        if (error is CancellationException) return
+        Log.w("HyperFoxDiagnostics", "Operation failed: ${operation.name}", error)
     }
 
     fun downloadFailed() {
-        if (!Sentry.isEnabled()) return
-        Sentry.captureEvent(SentryEvent().apply {
-            level = SentryLevel.WARNING
-            exceptions = listOf(SentryException().apply {
-                type = "DownloadFailed"
-                module = "org.midorinext.android.mozac.downloads"
-            })
-            setTag("diagnostics.reporter", "midori_handled")
-            setTag("midori.operation", "download")
-        })
+        Log.w("HyperFoxDiagnostics", "Download failed")
     }
 }

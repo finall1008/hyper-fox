@@ -8,131 +8,43 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.protobuf)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.sentry)
     id 'midori.without-telemetry'
 }
 
-def readConfigValue = { String key, String fallback = null ->
-    project.findProperty(key) ?: System.getenv(key) ?: System.getenv(key.toUpperCase()) ?: fallback
+def readEnv = { String key ->
+    def value = System.getenv(key)
+    value != null && !value.trim().isEmpty() ? value.trim() : null
 }
 
-def signingProperties = new Properties()
-def signingPropertiesFile = rootProject.file("keystore.properties")
-if (signingPropertiesFile.exists()) {
-    signingPropertiesFile.withReader("UTF-8") { reader -> signingProperties.load(reader) }
-}
-
-def readSigningConfigValue = { String key, String fallback = null ->
-    readConfigValue(key) ?: signingProperties.getProperty(key) ?: fallback
-}
-
-def parseIntConfig = { String key, Integer fallback ->
-    def value = readConfigValue(key, null)
-    if (value == null || value.toString().trim().isEmpty()) {
-        return fallback
-    }
-    try {
-        return Integer.parseInt(value.toString())
-    } catch (NumberFormatException ignored) {
-        throw new GradleException("Invalid integer for '${key}': '${value}'")
-    }
-}
-
-def readVersionCodeFromFile = {
-    def versionFile = rootProject.file("version.properties")
-    if (!versionFile.isFile()) {
-        throw new GradleException(
-                "Missing version.properties. Restore it or set playstore_version_code " +
-                "above the highest version code already uploaded to Google Play."
-        )
-    }
-
-    def properties = new Properties()
-    versionFile.withInputStream { stream -> properties.load(stream) }
-    def rawValue = properties.getProperty("PLAYSTORE_VERSION_CODE")
-    if (rawValue == null || rawValue.trim().isEmpty()) {
-        throw new GradleException("Missing PLAYSTORE_VERSION_CODE in version.properties")
-    }
-    try {
-        return Integer.parseInt(rawValue.trim())
-    } catch (NumberFormatException ignored) {
-        throw new GradleException("Invalid PLAYSTORE_VERSION_CODE in version.properties: '${rawValue}'")
-    }
-}
-
-def shouldAutoBumpVersionCode = {
-    if (gradle.startParameter.isDryRun()) {
-        return false
-    }
-    def taskNames = gradle.startParameter.taskNames.collect { it.toLowerCase() }
-    taskNames.any { taskName ->
-        def simpleTaskName = taskName.substring(taskName.lastIndexOf(':') + 1)
-        simpleTaskName.startsWith("assemble") ||
-                simpleTaskName.startsWith("bundle") ||
-                simpleTaskName.startsWith("install") ||
-                simpleTaskName.startsWith("compile")
-    }
-}
-
-def resolvePlaystoreVersionCode = {
-    def explicitVersionCode = readConfigValue("playstore_version_code", null)
-    if (explicitVersionCode != null && !explicitVersionCode.toString().trim().isEmpty()) {
-        return parseIntConfig("playstore_version_code", 2026000080)
-    }
-
-    def persistedVersionCode = readVersionCodeFromFile()
-    if (!shouldAutoBumpVersionCode()) {
-        return persistedVersionCode
-    }
-
-    def nextVersionCode = persistedVersionCode + 1
-    def versionFile = rootProject.file("version.properties")
-    def properties = new Properties()
-    properties.setProperty("PLAYSTORE_VERSION_CODE", nextVersionCode.toString())
-    versionFile.withOutputStream { stream ->
-        properties.store(stream, "Auto-generated. Incremented on each compilation build.")
-    }
-    return nextVersionCode
-}
-
-def maxPlayVersionCode = 2_100_000_000
-def preLimitVersionCode = 2_090_000_000
-def configuredPlaystoreVersionCode = resolvePlaystoreVersionCode()
+def releaseStoreFile = readEnv("RELEASE_STORE_FILE")
+def releaseStorePassword = readEnv("RELEASE_STORE_PASSWORD")
+def releaseKeyAlias = readEnv("RELEASE_KEY_ALIAS")
+def releaseKeyPassword = readEnv("RELEASE_KEY_PASSWORD") ?: releaseStorePassword
+def hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null && releaseKeyAlias != null
 
 android {
-    ndkVersion "29.0.14206865"
-    // AGP 8.13 can fail preBundle when resource shrinking runs with multi-APK ABI splits.
-    // Keep ABI splits for APK builds, but disable them when a bundle task is requested.
     def requestedTasks = gradle.startParameter.taskNames.collect { it.toLowerCase() }
     def isBundleBuild = requestedTasks.any { taskName ->
         taskName.substring(taskName.lastIndexOf(':') + 1).startsWith("bundle")
     }
-    def splitAbis = (project.findProperty("fullAbiBuild") == "true")
+    def splitAbis = (project.findProperty("buildAllAbis") == "true")
             ? ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"]
-            : ["armeabi-v7a", "arm64-v8a", "x86_64"]
+            : ["arm64-v8a"]
 
     namespace 'org.midorinext.android'
     compileSdk 37
-    compileSdkMinor 0
+    compileSdkMinor 2
+    buildToolsVersion "37.0.0"
+
     defaultConfig {
-        applicationId "org.midorinext.android"
-        minSdk 26
+        applicationId "dev.finall.hyperfox"
+        minSdk 33
         targetSdk 37
-        versionCode configuredPlaystoreVersionCode
-        versionName "11.9.6.4"
-        buildConfigField "String", "ASTIAN_ADS_URL", '"https://ads.astian.org"'
-        buildConfigField "String", "RELEASE_CODENAME", groovy.json.JsonOutput.toJson(
-                readConfigValue("release_codename", "Pillar of Autumn").toString().trim())
-        buildConfigField "String", "SENTRY_DSN", groovy.json.JsonOutput.toJson(
-                readConfigValue("sentry_dsn", "https://8f48f1974aae59165417fd73e8f12bce@o508466.ingest.us.sentry.io/4506732144689152"))
-        buildConfigField "String", "ADBLOCK_BUNDLE_VERSION", groovy.json.JsonOutput.toJson(
-                new groovy.json.JsonSlurper().parse(file("src/main/assets/adblock/content/manifest.json")).version)
-        buildConfigField "String", "MIDORIPRESS_URL", groovy.json.JsonOutput.toJson(readConfigValue("midoripress_url", ""))
-        buildConfigField "String", "MIDORIPRESS_ENROLL_URL", groovy.json.JsonOutput.toJson(readConfigValue("midoripress_enroll_url", ""))
-        buildConfigField "String", "MIDORIPRESS_IMAGE_URL", groovy.json.JsonOutput.toJson(readConfigValue("midoripress_image_url", ""))
-        buildConfigField "String", "MIDORIPRESS_IMAGE_CERTIFICATE", '""'
-        buildConfigField "String", "LITE_BUNDLE_VERSION", groovy.json.JsonOutput.toJson(
-                new groovy.json.JsonSlurper().parse(file("src/main/assets/extensions/midori_lite/manifest.json")).version)
+        versionCode 1
+        versionName "0.1.0"
+        manifestPlaceholders += [WIDGET_ACTION: "dev.finall.hyperfox.intent.action.WIDGET"]
+        buildConfigField "String", "WIDGET_ACTION", '"dev.finall.hyperfox.intent.action.WIDGET"'
+        buildConfigField "String", "RELEASE_CODENAME", '""'
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -168,55 +80,31 @@ android {
                 reset()
                 include(*splitAbis)
             }
-            universalApk true
+            universalApk false
         }
     }
 
     signingConfigs {
-        release {
-            storeFile file(readSigningConfigValue("keystore_playstore_path", "${rootProject.projectDir}/upload-keystore.jks"))
-            storePassword readSigningConfigValue("keystore_playstore_password")
-            keyAlias readSigningConfigValue("keystore_playstore_alias")
-            keyPassword readSigningConfigValue("keystore_playstore_key_password")
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         debug {
-            buildConfigField "String", "ASTIAN_ADS_URL", groovy.json.JsonOutput.toJson(
-                    readConfigValue("astian_ads_url", "https://ads.astian.org"))
             getIsDefault().set(true)
             applicationIdSuffix ".debug"
-            buildConfigField "String", "MIDORIPRESS_URL", groovy.json.JsonOutput.toJson(readConfigValue("midoripress_url", "http://127.0.0.1:19999"))
-            buildConfigField "String", "MIDORIPRESS_ENROLL_URL", groovy.json.JsonOutput.toJson(readConfigValue("midoripress_enroll_url",
-                    readConfigValue("midoripress_url") == null ? "http://127.0.0.1:19997/api/v1/lite/register" : ""))
-            buildConfigField "String", "MIDORIPRESS_IMAGE_URL", groovy.json.JsonOutput.toJson(
-                    readConfigValue("midoripress_image_url", "https://127.0.0.1:19996"))
-            def imageCertificate = readConfigValue("midoripress_image_certificate", "")
-            buildConfigField "String", "MIDORIPRESS_IMAGE_CERTIFICATE", groovy.json.JsonOutput.toJson(
-                    imageCertificate ? file(imageCertificate).getText("UTF-8") : "")
         }
         release {
-            // Shrink bytecode and resources to reduce final artifact size.
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
-        }
-    }
-
-    flavorDimensions += ["version", "target"]
-    productFlavors {
-        original {
-            dimension "version"
-            getIsDefault().set(true)
-            manifestPlaceholders += [WIDGET_ACTION: "org.midorinext.android.intent.action.WIDGET"]
-            buildConfigField("String", "WIDGET_ACTION", '"org.midorinext.android.intent.action.WIDGET"')
-        }
-
-        playstore {
-            getIsDefault().set(true)
-            dimension "target"
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
     }
 
@@ -233,13 +121,13 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
     }
     kotlin {
-        jvmToolchain(17)
+        jvmToolchain(21)
         compilerOptions {
-            jvmTarget = JvmTarget.JVM_17
+            jvmTarget = JvmTarget.JVM_21
             freeCompilerArgs.addAll('-Xjvm-default=all-compatibility', '-opt-in=kotlin.RequiresOptIn', '-Xannotation-default-target=param-property')
         }
     }
@@ -251,14 +139,12 @@ android {
             excludes += '/META-INF/{AL2.0,LGPL2.1}'
         }
     }
-    // To include every files in the assets folder (and not ignore VIP)
     aaptOptions {
-        ignoreAssetsPattern  '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
     }
     testOptions {
         unitTests.returnDefaultValues = true
     }
-
 }
 
 tasks.register("verifyLocalizedStrings") {
@@ -310,7 +196,7 @@ tasks.named("check").configure {
 
 tasks.register("verifyNativeHome") {
     group = "verification"
-    description = "Verifies that the native New Tab screen is packaged without the retired web bundle."
+    description = "Verifies that the native New Tab screen is packaged without retired web bundles."
     def homeSource = file("src/main/java/org/midorinext/android/ui/browser/home/NativeHomeScreen.kt")
     inputs.file(homeSource)
     def extensionsDirectory = file("src/main/assets/extensions")
@@ -319,7 +205,7 @@ tasks.register("verifyNativeHome") {
         if (!homeSource.isFile() || !homeSource.getText("UTF-8").contains("fun NativeHomeScreen(")) {
             throw new GradleException("The native New Tab screen is missing")
         }
-        def supportedExtensions = ["midori_lite", "midori_sync", "midori_vpn", "readerview"] as Set
+        def supportedExtensions = ["readerview"] as Set
         def bundledExtensions = extensionsDirectory.listFiles().collect { it.name } as Set
         if (bundledExtensions != supportedExtensions) {
             throw new GradleException("Unexpected bundled extensions: ${bundledExtensions - supportedExtensions}; missing: ${supportedExtensions - bundledExtensions}")
@@ -337,92 +223,8 @@ tasks.matching { task -> task.name.startsWith("pre") && task.name.endsWith("Buil
     dependsOn("verifyNativeHome")
 }
 
-tasks.matching { task -> task.name == "testOriginalPlaystoreDebugUnitTest" }.configureEach {
-    inputs.dir(file("src/main/assets/adblock"))
-    dependsOn("buildHostAdblock")
-    systemProperty("midori.adblock.library", layout.buildDirectory.file("rust-host/libmidori_adblock.so").get().asFile.absolutePath)
-}
-
-def rustInputs = rootProject.files("native/adblock/Cargo.toml", "native/adblock/Cargo.lock", "native/adblock/rust-toolchain.toml", "scripts/build-adblock.py") + rootProject.fileTree("native/adblock/src")
-
-tasks.register("buildHostAdblock", Exec) {
-    inputs.files(rustInputs)
-    outputs.file(layout.buildDirectory.file("rust-host/libmidori_adblock.so"))
-    commandLine("python3", rootProject.file("scripts/build-adblock.py"), "--host", "--output", layout.buildDirectory.dir("rust-host").get().asFile)
-}
-
-tasks.register("buildAndroidAdblock", Exec) {
-    inputs.files(rustInputs)
-    inputs.property("fullAbiBuild", project.findProperty("fullAbiBuild") ?: "false")
-    outputs.dir(layout.buildDirectory.dir("rust-jni"))
-    def abis = project.findProperty("fullAbiBuild") == "true" ? ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"] : ["armeabi-v7a", "arm64-v8a", "x86_64"]
-    commandLine(["python3", rootProject.file("scripts/build-adblock.py"), "--ndk", android.ndkDirectory,
-        "--output", layout.buildDirectory.dir("rust-jni").get().asFile] + abis.collectMany { ["--abi", it] })
-}
-
-def syncInputs = rootProject.files("native/sync/Cargo.toml", "native/sync/Cargo.lock", "scripts/build-sync.py") + rootProject.fileTree("native/sync/src") + rootProject.fileTree("native/sync/core")
-tasks.register("buildHostSync", Exec) {
-    inputs.files(syncInputs)
-    outputs.file(layout.buildDirectory.file("rust-sync-host/libmidori_sync_android.so"))
-    commandLine("python3", rootProject.file("scripts/build-sync.py"), "--host", "--output", layout.buildDirectory.dir("rust-sync-host").get().asFile)
-}
-tasks.register("buildAndroidSync", Exec) {
-    inputs.files(syncInputs)
-    outputs.dir(layout.buildDirectory.dir("rust-sync-jni"))
-    commandLine(["python3", rootProject.file("scripts/build-sync.py"), "--ndk", android.ndkDirectory,
-        "--output", layout.buildDirectory.dir("rust-sync-jni").get().asFile] + splitAbisForSync(project).collectMany { ["--abi", it] })
-}
-android.sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir("rust-sync-jni").get().asFile)
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
-    dependsOn("buildAndroidSync")
-}
-tasks.matching { it.name == "testOriginalPlaystoreDebugUnitTest" }.configureEach {
-    dependsOn("buildHostSync")
-    systemProperty("midori.sync.library", layout.buildDirectory.file("rust-sync-host/libmidori_sync_android.so").get().asFile.absolutePath)
-}
-
-android.sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir("rust-jni").get().asFile)
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
-    dependsOn("buildAndroidAdblock")
-}
-
-tasks.register("generateBundledFilters", JavaExec) {
-    group = "verification"
-    description = "Compiles the bundled filter snapshots with the native parser for fast Android startup."
-    dependsOn("compileOriginalPlaystoreDebugUnitTestKotlin", "compileOriginalPlaystoreDebugUnitTestJavaWithJavac", "buildHostAdblock")
-    systemProperty("midori.adblock.library", layout.buildDirectory.file("rust-host/libmidori_adblock.so").get().asFile.absolutePath)
-    mainClass = "org.midorinext.android.adblock.GenerateBundledFilters"
-    classpath = tasks.named("testOriginalPlaystoreDebugUnitTest").get().classpath
-    args(file("src/main/assets/adblock").absolutePath)
-}
-
-
-def sentryProperties = new Properties()
-def sentryPropertiesFile = rootProject.file("sentry.properties")
-if (sentryPropertiesFile.isFile()) {
-    sentryPropertiesFile.withInputStream { stream -> sentryProperties.load(stream) }
-}
-
-sentry {
-    org = System.getenv("SENTRY_ORG") ?: sentryProperties.getProperty("defaults.org", "astian")
-    projectName = System.getenv("SENTRY_PROJECT") ?: sentryProperties.getProperty("defaults.project", "midori-android")
-    authToken = System.getenv("SENTRY_AUTH_TOKEN") ?: sentryProperties.getProperty("auth.token")
-    def canUpload = org.getOrNull()?.trim() && authToken.getOrNull()?.trim()
-    includeProguardMapping = true
-    autoUploadProguardMapping = canUpload
-    uploadNativeSymbols = canUpload
-    autoUploadNativeSymbols = canUpload
-    includeNativeSources = false
-    includeSourceContext = false
-    tracingInstrumentation {
-        enabled = false
-        logcat { enabled = false }
-    }
-    autoInstallation { enabled = false }
-}
-
 dependencies {
-    implementation libs.sentry.android
+    implementation project(':TeakUI')
     implementation "com.squareup.okhttp3:okhttp:5.5.0"
     // Legacy Onboarding
     implementation libs.androidx.constraintlayout
@@ -447,28 +249,27 @@ dependencies {
     implementation libs.hilt.navigation.compose
     ksp libs.hilt.compiler.dagger
 
-    // Compose BOM
+    // Compose BOM & AndroidX Compose extras
     implementation(platform(libs.compose.bom))
     androidTestImplementation(platform(libs.compose.bom))
-    implementation libs.compose.ui.main
-    implementation libs.compose.ui.viewbinding
-    implementation libs.compose.ui.preview
-    implementation libs.compose.animation
-    debugImplementation libs.compose.ui.tooling
-    debugImplementation libs.compose.ui.test.manifest
-    androidTestImplementation libs.compose.ui.test.junit4
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.ui.viewbinding
+    implementation libs.androidx.compose.ui.preview
+    implementation libs.androidx.compose.animation.graphics
+    debugImplementation libs.androidx.compose.ui.tooling
+    debugImplementation libs.androidx.compose.ui.test.manifest
+    androidTestImplementation libs.androidx.compose.ui.test.junit4
     // Other compose libs
     implementation libs.compose.material3
-    implementation libs.compose.android.activity
-    implementation libs.compose.android.paging
-    implementation libs.compose.android.navigation.main
+    implementation libs.androidx.activity.compose
+    implementation libs.androidx.paging.compose
+    implementation libs.androidx.navigation.compose
     implementation libs.coil.compose
-    androidTestImplementation libs.compose.android.navigation.test
+    androidTestImplementation libs.androidx.navigation.testing
 
     // Room
     implementation libs.room.ktx
     implementation libs.room.runtime
-    // implementation libs.room.paging
     ksp libs.room.compiler
     testImplementation libs.room.testing
 
@@ -496,32 +297,27 @@ dependencies {
     implementation libs.mozac.support.ktx
     implementation libs.mozac.support.appservices
     implementation libs.mozac.lib.publicsuffixlist
-    implementation libs.mozac.lib.crash
-    implementation libs.mozac.lib.crash.sentry
     implementation libs.mozac.service.sync.logins
     implementation libs.mozac.service.sync.autofill
     implementation libs.mozac.support.webextensions
     implementation libs.mozac.feature.addons
     implementation libs.mozac.ui.widgets // SnackbarDelegate
-    implementation libs.mozac.ui.icons // Permission feature icons // TODO remove this dependency after replacing with our icons
+    implementation libs.mozac.ui.icons // Permission feature icons
 
     // Others
     implementation libs.protobuf
-    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
 
     // Tests
-    testImplementation libs.junit.main
+    testImplementation libs.junit
     testImplementation libs.mozac.lib.fetch.httpurlconnection
     testImplementation libs.json
-    androidTestImplementation libs.junit.androidx
+    androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.espresso
 }
 
 protobuf {
     protoc {
         def protoVersion = "4.34.0"
-        // Protobuf compiler is not supported for Apple M1 architecture,
-        // fallback to specific 'protoc_platform' version if specify
         if (project.hasProperty('protoc_platform')) {
             artifact = "com.google.protobuf:protoc:$protoVersion:${protoc_platform}"
         } else {
@@ -529,9 +325,6 @@ protobuf {
         }
     }
 
-    // Generates the java Protobuf-lite code for the Protobufs in this project. See
-    // https://github.com/google/protobuf-gradle-plugin#customizing-protobuf-compilation
-    // for more information.
     generateProtoTasks {
         all().each { task ->
             task.builtins {
@@ -541,55 +334,4 @@ protobuf {
             }
         }
     }
-}
-
-tasks.register("validatePlaystoreReleaseConfig") {
-    group = "verification"
-    description = "Validates signing and versionCode constraints before publishing to Google Play"
-    doLast {
-        def missingSigningProperties = [
-                "keystore_playstore_password",
-                "keystore_playstore_alias",
-                "keystore_playstore_key_password"
-        ].findAll { key ->
-            def value = readSigningConfigValue(key)
-            value == null || value.toString().trim().isEmpty()
-        }
-        if (!missingSigningProperties.isEmpty()) {
-            throw new GradleException(
-                    "Missing release signing configuration: ${missingSigningProperties.join(', ')}. " +
-                    "Configure keystore.properties (see keystore.properties.example), " +
-                    "Gradle user properties, or environment variables."
-            )
-        }
-
-        if (configuredPlaystoreVersionCode <= 0) {
-            throw new GradleException("playstore_version_code must be a positive integer")
-        }
-        if (configuredPlaystoreVersionCode >= maxPlayVersionCode) {
-            throw new GradleException(
-                    "playstore_version_code (${configuredPlaystoreVersionCode}) exceeds Google Play max (${maxPlayVersionCode - 1})"
-            )
-        }
-        if (configuredPlaystoreVersionCode >= preLimitVersionCode) {
-            throw new GradleException(
-                    "playstore_version_code (${configuredPlaystoreVersionCode}) is too close to Google Play max; choose a lower strategy"
-            )
-        }
-
-        def keystorePath = readSigningConfigValue("keystore_playstore_path", "${rootProject.projectDir}/upload-keystore.jks")
-        if (!file(keystorePath).exists()) {
-            throw new GradleException("Upload keystore not found at: ${keystorePath}")
-        }
-    }
-}
-
-tasks.matching {
-    it.name == "preOriginalPlaystoreReleaseBuild" || it.name == "bundleOriginalPlaystoreRelease"
-}.configureEach {
-    dependsOn("validatePlaystoreReleaseConfig")
-}
-
-static List<String> splitAbisForSync(Project project) {
-    project.findProperty("fullAbiBuild") == "true" ? ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"] : ["armeabi-v7a", "arm64-v8a", "x86_64"]
 }
