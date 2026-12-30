@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import mozilla.components.browser.storage.sync.PlacesBookmarksStorage
 import mozilla.components.concept.storage.BookmarksStorage
 import javax.inject.Singleton
 
@@ -13,15 +14,14 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object BookmarksHiltModule {
     @Singleton
-    @Provides fun provideBookmarksDatabase(@ApplicationContext context: Context)
-    : BookmarksDatabase {
-        return BookmarksDatabase.create(context)
-    }
+    @Provides
+    fun providePlacesBookmarksStorage(
+        @ApplicationContext context: Context,
+    ): PlacesBookmarksStorage = PlacesBookmarksStorage(context)
 
     @Singleton
-    @Provides fun provideBookmarkStorage(
-        bookmarksRepository: BookmarksRepository
-    ) : BookmarksStorage {
-        return bookmarksRepository
-    }
+    @Provides
+    fun provideBookmarkStorage(
+        bookmarksRepository: BookmarksRepository,
+    ): BookmarksStorage = bookmarksRepository
 }

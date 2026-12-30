@@ -23,7 +23,8 @@ import org.midorinext.android.preferences.app.AppPreferencesRepository
 import org.midorinext.android.preferences.app.Appearance
 import org.midorinext.android.preferences.app.migrateLegacyTabGroups
 import org.midorinext.android.storage.autofill.AutofillPreferenceState
-import org.midorinext.android.storage.history.HistoryRepository
+import org.midorinext.android.storage.history.HyperFoxPlacesHistoryStorage
+import org.midorinext.android.sync.FxaSyncManager
 import org.midorinext.android.usecases.MidoriUseCases
 import org.midorinext.android.newtab.HomeFaviconRepository
 import org.midorinext.android.newtab.HomeWallpaper
@@ -80,7 +81,8 @@ class MidoriApplication : Application(), Configuration.Provider {
     @Inject lateinit var adBlockSettings: dagger.Lazy<AdBlockSettings>
     @Inject lateinit var nativeContentBlockingFeature: dagger.Lazy<NativeContentBlockingFeature>
     @Inject lateinit var autofillPreferenceState: dagger.Lazy<AutofillPreferenceState>
-    @Inject lateinit var historyRepository: dagger.Lazy<HistoryRepository>
+    @Inject lateinit var placesHistoryStorage: dagger.Lazy<HyperFoxPlacesHistoryStorage>
+    @Inject lateinit var fxaSyncManager: dagger.Lazy<FxaSyncManager>
     @Inject lateinit var browserIcons: dagger.Lazy<BrowserIcons>
     @Inject lateinit var homeFavicons: dagger.Lazy<HomeFaviconRepository>
     @Inject lateinit var homeWallpaper: dagger.Lazy<HomeWallpaperRepository>
@@ -106,10 +108,17 @@ class MidoriApplication : Application(), Configuration.Provider {
         )
     }
 
-    /** Lazily initializes WorkManager when Mozilla's add-on updater first schedules work. */
+    /** Lazily initializes WorkManager when Mozilla's add-on updater or sync first schedules work. */
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
-            .setWorkerFactory(BrowserWorkerFactory(this, addonManager))
+            .setWorkerFactory(
+                BrowserWorkerFactory(
+                    application = this,
+                    addonManager = addonManager,
+                    fxaSyncManager = fxaSyncManager,
+                    placesHistoryStorage = placesHistoryStorage,
+                ),
+            )
             .build()
 
     override fun onCreate() {
@@ -255,6 +264,7 @@ class MidoriApplication : Application(), Configuration.Provider {
         applicationScope.launch {
             mediaFeature.get().start()
             backgroundPlaybackFeature.get().start()
+            fxaSyncManager.get().start()
         }
 
         applicationScope.launch {
@@ -267,7 +277,7 @@ class MidoriApplication : Application(), Configuration.Provider {
                 // earlier versions without doing file-system work before the first frame.
                 deleteDatabase(READING_LIST_DATABASE_NAME)
                 migrationUtility.get().checkMigrations()
-                org.midorinext.android.storage.history.HistoryMaintenanceWorker.schedule(this@MidoriApplication)
+                placesHistoryStorage.get().registerStorageMaintenanceWorker()
             }
         }
     }

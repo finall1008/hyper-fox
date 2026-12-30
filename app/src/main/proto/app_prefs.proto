@@ -80,6 +80,11 @@ enum BookmarkSortOrder {
   BOOKMARK_SORT_CUSTOM = 5;
 }
 
+enum PasswordManagerMode {
+  PASSWORD_MANAGER_SYSTEM_AUTOFILL = 0;
+  PASSWORD_MANAGER_BUILTIN_SYNC = 1;
+}
+
 message AppPreferences {
   bool hide_toolbar_on_scroll = 1;
   ToolbarPosition toolbar_position = 2;
@@ -171,6 +176,7 @@ message AppPreferences {
   BookmarkSortOrder bookmark_sort_order = 96;
   bool astiango_default_migration_completed = 97;
   bool compact_tab_strip = 98;
+  PasswordManagerMode password_manager_mode = 99;
 }
 
 message HomeShortcut {

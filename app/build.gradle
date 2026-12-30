@@ -51,14 +51,7 @@ android {
             useSupportLibrary true
         }
 
-        ksp {
-            arg("room.schemaLocation", "$projectDir/schemas")
-        }
-
-        resourceConfigurations += [
-            "en", "fr", "de", "es", "it", "ru", "pt-rPT", "pt-rBR", "zh-rCN", "ja", "sq", "hi",
-            "fil", "pl", "en-rNG", "in", "ur"
-        ]
+        resourceConfigurations += ["en", "zh-rCN"]
     }
 
     bundle {
@@ -223,6 +216,15 @@ tasks.matching { task -> task.name.startsWith("pre") && task.name.endsWith("Buil
     dependsOn("verifyNativeHome")
 }
 
+configurations.configureEach {
+    exclude group: "org.mozilla.appservices", module: "megazord"
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == "org.mozilla.appservices") {
+            details.useVersion libs.versions.appservices.get()
+        }
+    }
+}
+
 dependencies {
     implementation project(':TeakUI')
     implementation "com.squareup.okhttp3:okhttp:5.5.0"
@@ -275,13 +277,19 @@ dependencies {
 
     // Mozac
     implementation libs.mozac.concept.engine
+    implementation libs.mozac.concept.storage
+    implementation libs.mozac.concept.sync
+    implementation libs.mozac.concept.toolbar
     implementation libs.mozac.browser.engine.gecko
     implementation libs.mozac.browser.errorpages
     implementation libs.mozac.browser.state
     implementation libs.mozac.browser.session.storage
+    implementation libs.mozac.browser.storage.sync
     implementation libs.mozac.browser.thumbnails
     implementation libs.mozac.browser.icons
+    implementation libs.mozac.feature.accounts
     implementation libs.mozac.feature.session
+    implementation libs.mozac.feature.syncedtabs
     implementation libs.mozac.feature.tabs
     implementation libs.mozac.feature.contextmenu
     implementation libs.mozac.feature.sitepermissions
@@ -293,6 +301,7 @@ dependencies {
     implementation libs.mozac.feature.webcompat
     implementation libs.mozac.feature.media
     implementation libs.mozac.feature.readerview
+    implementation libs.mozac.service.firefox.accounts
     implementation libs.mozac.support.utils
     implementation libs.mozac.support.ktx
     implementation libs.mozac.support.appservices
@@ -306,11 +315,13 @@ dependencies {
 
     // Others
     implementation libs.protobuf
+    implementation libs.zxing.embedded
 
     // Tests
     testImplementation libs.junit
     testImplementation libs.mozac.lib.fetch.httpurlconnection
     testImplementation libs.json
+    testImplementation libs.appservices.full.megazord.libsForTests
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.espresso
 }

@@ -8,4 +8,8 @@
     <string name="bookmarks_empty_default_folder_name">The bookmarks list</string>
     <string name="bookmarks_empty_title">%1$s is empty</string>
     <string name="bookmarks_empty_message">Add bookmarks using the menu access on the web page.</string>
+    <string name="bookmarks_root_mobile">移动设备书签</string>
+    <string name="bookmarks_root_toolbar">书签工具栏</string>
+    <string name="bookmarks_root_menu">书签菜单</string>
+    <string name="bookmarks_root_unfiled">其他书签</string>
 </resources>

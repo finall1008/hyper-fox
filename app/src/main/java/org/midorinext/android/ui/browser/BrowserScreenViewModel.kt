@@ -356,7 +356,7 @@ class BrowserScreenViewModel @Inject constructor(
         store.state.selectedTab?.let { tab ->
             viewModelScope.launch(Dispatchers.IO) {
                 bookmarksRepository.addItem(
-                    parentGuid = bookmarksRepository.root.guid,
+                    parentGuid = bookmarksRepository.defaultInsertParentGuid,
                     url = tab.content.url,
                     title = tab.content.title,
                     position = null

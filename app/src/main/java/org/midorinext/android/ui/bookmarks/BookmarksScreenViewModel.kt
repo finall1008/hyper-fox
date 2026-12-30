@@ -45,11 +45,11 @@ class BookmarksScreenViewModel @Inject constructor(
     private val openInCurrentTab = appPreferencesRepository.flow
         .map { it.openBookmarksInCurrentTab }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    var folderGuid: String by mutableStateOf(bookmarksRepository.root.guid)
+    var folderGuid: String by mutableStateOf(bookmarksRepository.browseRootGuid)
         private set
 
     val folder = snapshotFlow { folderGuid }
-        .mapLatest { bookmarksRepository.getBookmark(folderGuid).getOrNull() ?: bookmarksRepository.root }
+        .mapLatest { bookmarksRepository.getBookmark(it).getOrNull() ?: bookmarksRepository.root }
         .filterNotNull()
         .stateIn(
             scope = viewModelScope,
@@ -58,7 +58,7 @@ class BookmarksScreenViewModel @Inject constructor(
         )
 
     val isRootFolder = snapshotFlow { folderGuid }
-        .map { it == bookmarksRepository.root.guid }
+        .map { it == bookmarksRepository.browseRootGuid }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
@@ -77,7 +77,10 @@ class BookmarksScreenViewModel @Inject constructor(
         viewModelScope.launch { appPreferencesRepository.updateBookmarkSortOrder(order) }
     }
 
+    fun isBuiltInRoot(guid: String): Boolean = bookmarksRepository.isBuiltInRoot(guid)
+
     fun reorderBookmark(item: BookmarkNode, offset: Int) {
+        if (bookmarksRepository.isBuiltInRoot(item.guid)) return
         viewModelScope.launch { bookmarksRepository.reorderBookmark(item.guid, offset) }
     }
 
@@ -91,17 +94,19 @@ class BookmarksScreenViewModel @Inject constructor(
 
     fun addFolder(title: String, parentGuid: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
-            bookmarksRepository.addFolder(parentGuid ?: bookmarksRepository.root.guid, title)
+            bookmarksRepository.addFolder(bookmarksRepository.resolveInsertParentGuid(parentGuid), title)
         }
     }
 
     fun deleteBookmark(item: BookmarkNode) {
+        if (bookmarksRepository.isBuiltInRoot(item.guid)) return
         viewModelScope.launch(Dispatchers.IO) {
             bookmarksRepository.deleteNode(item.guid)
         }
     }
 
     fun editBookmark(item: BookmarkNode, title: String, url: String? = null) {
+        if (bookmarksRepository.isBuiltInRoot(item.guid)) return
         viewModelScope.launch(Dispatchers.IO) {
             bookmarksRepository.updateNode(item.guid, BookmarkInfo(
                 title = title,
@@ -113,9 +118,10 @@ class BookmarksScreenViewModel @Inject constructor(
     }
 
     fun moveBookmark(item: BookmarkNode, toGuid: String?) {
+        if (bookmarksRepository.isBuiltInRoot(item.guid)) return
         viewModelScope.launch(Dispatchers.IO) {
             bookmarksRepository.updateNode(item.guid, BookmarkInfo(
-                parentGuid = toGuid ?: bookmarksRepository.root.guid,
+                parentGuid = bookmarksRepository.resolveInsertParentGuid(toGuid),
                 title = null,
                 url = null,
                 position = null

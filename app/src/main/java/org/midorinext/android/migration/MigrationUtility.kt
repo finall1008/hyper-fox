@@ -105,7 +105,7 @@ class MigrationUtility @Inject constructor(
                 objectInputStream = ObjectInputStream(fileInputStream)
                 val bookmarksList = objectInputStream.readObject() as ArrayList<*>
                 bookmarksList.forEach {
-                    this@MigrationUtility.restoreBookmarkV4Recursive(it as BookmarkItemV2, bookmarksRepository.root.guid)
+                    this@MigrationUtility.restoreBookmarkV4Recursive(it as BookmarkItemV2, bookmarksRepository.defaultInsertParentGuid)
                 }
                 migrationDataRepository.migration504BookmarksDone()
                 shouldDeleteFile = true

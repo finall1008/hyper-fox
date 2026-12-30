@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import org.midorinext.android.R
 import org.midorinext.android.ext.activity
 import org.midorinext.android.preferences.app.AppPreferences
+import org.midorinext.android.preferences.app.PasswordManagerMode
 import org.midorinext.android.storage.autofill.LoginAutofillRepository
 import org.midorinext.android.storage.autofill.CreditCardConfirmation
 import org.midorinext.android.ui.browser.mozaccompose.prompts.dialog.CreditCardPicker
@@ -247,7 +248,10 @@ fun PromptFeature(
 
             is PromptRequest.SaveLoginPrompt -> {
                 val login = request.logins.firstOrNull()
-                if (appPreferences.savePasswordsEnabled && login != null) {
+                val builtInSaveActive =
+                    appPreferences.passwordManagerMode == PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC &&
+                        appPreferences.savePasswordsEnabled
+                if (builtInSaveActive && login != null) {
                     SaveLoginDialog(
                         login = login,
                         repository = loginRepository,
@@ -269,7 +273,10 @@ fun PromptFeature(
             }
             is PromptRequest.SelectLoginPrompt -> {
                 val pageUrl = promptState?.url.orEmpty()
-                if (!hideAutofillSuggestions && appPreferences.passwordAutofillEnabled && loginOptions(request.logins, pageUrl).isNotEmpty()) {
+                val builtInAutofillActive =
+                    appPreferences.passwordManagerMode == PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC &&
+                        appPreferences.passwordAutofillEnabled
+                if (!hideAutofillSuggestions && builtInAutofillActive && loginOptions(request.logins, pageUrl).isNotEmpty()) {
                     LoginPicker(
                         logins = request.logins,
                         pageUrl = pageUrl,

@@ -11,8 +11,11 @@ import mozilla.components.concept.storage.Login
 import mozilla.components.concept.storage.LoginEntry
 import mozilla.components.concept.storage.LoginsStorage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.midorinext.android.preferences.app.AppPreferencesSerializer
+import org.midorinext.android.preferences.app.PasswordManagerMode
 import org.mozilla.geckoview.Autocomplete
 import java.lang.reflect.Proxy
 
@@ -147,8 +150,70 @@ class SafeAutocompleteStorageDelegateTest {
         }
     } as LoginsStorage
 
+    @Test
+    fun systemAutofillModeCompletelyIsolatesBuiltInPasswordStorage() = runBlocking {
+        val state = AutofillPreferenceState().apply {
+            update(
+                AppPreferencesSerializer.defaultValue.toBuilder()
+                    .setPasswordManagerMode(PasswordManagerMode.PASSWORD_MANAGER_SYSTEM_AUTOFILL)
+                    .setSavePasswordsEnabled(true)
+                    .setPasswordAutofillEnabled(true)
+                    .build(),
+            )
+        }
+        assertFalse(state.isBuiltInLoginAutofillActive)
+        assertFalse(state.isBuiltInLoginSaveActive)
+
+        var initialized = 0
+        val repository = LoginAutofillRepository(
+            lazy {
+                initialized++
+                error("Built-in login storage must not initialize in system autofill mode")
+            },
+        )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val delegate = delegate(repository, state, scope)
+
+        val fetched = delegate.fetchLoginsForDomain("example.org")
+        repository.authorizeSave(login().toLoginEntry())
+        delegate.onLoginSave(login())
+        delegate.onLoginUsed(Autocomplete.LoginEntry.Builder().guid("g1").origin("https://example.org").password("p").build(), 1)
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.children.toList().joinAll()
+
+        assertEquals(0, initialized)
+        assertEquals(0, fetched.size)
+    }
+
+    @Test
+    fun defaultPreferencesUseSystemAutofillPasswordMode() {
+        val defaults = AppPreferencesSerializer.defaultValue
+        assertEquals(PasswordManagerMode.PASSWORD_MANAGER_SYSTEM_AUTOFILL, defaults.passwordManagerMode)
+        assertFalse(defaults.savePasswordsEnabled)
+        assertFalse(defaults.passwordAutofillEnabled)
+
+        val state = AutofillPreferenceState().apply { update(defaults) }
+        assertFalse(state.isBuiltInLoginAutofillActive)
+        assertFalse(state.isBuiltInLoginSaveActive)
+
+        state.update(
+            defaults.toBuilder()
+                .setPasswordManagerMode(PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC)
+                .setSavePasswordsEnabled(true)
+                .setPasswordAutofillEnabled(true)
+                .build(),
+        )
+        assertTrue(state.isBuiltInLoginAutofillActive)
+        assertTrue(state.isBuiltInLoginSaveActive)
+    }
+
     private fun passwordPreferences(enabled: Boolean) = AutofillPreferenceState().apply {
-        update(AppPreferencesSerializer.defaultValue.toBuilder().setSavePasswordsEnabled(enabled).build())
+        update(
+            AppPreferencesSerializer.defaultValue.toBuilder()
+                .setPasswordManagerMode(PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC)
+                .setSavePasswordsEnabled(enabled)
+                .setPasswordAutofillEnabled(enabled)
+                .build(),
+        )
     }
 
     private fun login() = Autocomplete.LoginEntry.Builder()

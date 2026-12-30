@@ -66,8 +66,9 @@ fun BookmarksList(
         LazyColumn(state = lazyListState) {
             items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.guid }) { index ->
                 val bookmark = bookmarks[index] ?: return@items
+                val isBuiltInRoot = viewModel.isBuiltInRoot(bookmark.guid)
                 val itemMenu: @Composable RowScope.() -> Unit = {
-                    Box {
+                    if (!isBuiltInRoot) Box {
                         var showMenu by remember { mutableStateOf(false) }
 
                         IconButton(onClick = { showMenu = true }) {

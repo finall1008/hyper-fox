@@ -10,6 +10,7 @@ import mozilla.components.feature.addons.Addon
 import mozilla.components.feature.addons.AddonManager
 import mozilla.components.concept.engine.webextension.InstallationMethod
 import mozilla.components.concept.engine.webextension.WebExtension
+import mozilla.components.support.webextensions.WebExtensionSupport
 import org.midorinext.android.extensions.store.ExtensionRepository
 import org.midorinext.android.extensions.store.InstalledExtensionProto
 import javax.inject.Inject
@@ -28,7 +29,8 @@ private val BUILTIN_IDS = setOf(
     "qwant-vip-android@qwant.com",
     "midori-cookies-android@astian.org",
     "youtube-restricted@astian.org",
-    "webcompat@mozilla.org"
+    "webcompat@mozilla.org",
+    "fxa@mozac.org",
 )
 
 /**
@@ -41,7 +43,8 @@ private val BUILTIN_IDS = setOf(
 @Singleton
 class ExtensionManager @Inject constructor(
     private val addonManager: AddonManager,
-    private val repository: ExtensionRepository
+    private val amoSearchAddonsProvider: AMOSearchAddonsProvider,
+    private val repository: ExtensionRepository,
 ) {
 
     // ── Reactive list exposed to the UI ─────────────────────────────────
@@ -140,13 +143,49 @@ class ExtensionManager @Inject constructor(
         }
     }
 
+    suspend fun searchAddons(
+        query: String,
+        page: Int = 1,
+        pageSize: Int = 25,
+        includeDesktopCompatible: Boolean = false,
+    ): List<Addon> = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@withContext emptyList()
+        val remoteAddons = amoSearchAddonsProvider.searchAddons(
+            query = trimmed,
+            page = page,
+            pageSize = pageSize,
+            includeDesktopCompatible = includeDesktopCompatible,
+        )
+        val installedExtensions = WebExtensionSupport.installedExtensions
+        remoteAddons
+            .filter { it.id.isNotBlank() && it.id !in BUILTIN_IDS }
+            .map { addon ->
+                val installed = installedExtensions[addon.id]
+                if (installed != null) {
+                    addon.copy(installedState = addonManager.toInstalledState(installed))
+                } else {
+                    addon
+                }
+            }
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────
 
     /** Resolve an [Addon] by its ID from the current engine state. */
     private suspend fun resolveAddon(extensionId: String): Addon {
-        return addonManager.getAddons(allowCache = true)
-            .firstOrNull { it.id == extensionId }
-            ?: throw IllegalStateException("Extension $extensionId not found")
+        val fromCatalog = runCatching {
+            addonManager.getAddons(allowCache = true).firstOrNull { it.id == extensionId }
+        }.getOrNull()
+        if (fromCatalog != null) return fromCatalog
+        val installed = WebExtensionSupport.installedExtensions[extensionId]
+        if (installed != null) {
+            return Addon.newFromWebExtension(
+                extension = installed,
+                installedState = addonManager.toInstalledState(installed),
+            )
+        }
+        throw IllegalStateException("Extension $extensionId not found")
     }
 }
 

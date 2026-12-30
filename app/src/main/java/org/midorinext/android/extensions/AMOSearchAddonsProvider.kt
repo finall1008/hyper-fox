@@ -87,14 +87,9 @@ class AMOSearchAddonsProvider(
         readTimeoutInSeconds: Long?,
         language: String?,
     ): Addon? = withContext(ioDispatcher) {
+        if (id.isBlank()) return@withContext null
         val lang = language ?: Locale.getDefault().language
-        val encodedId = URLEncoder.encode(id, Charsets.UTF_8.name())
-        val url = "$serverURL/$API_VERSION/addons/search/" +
-            "?app=android" +
-            "&type=extension" +
-            "&q=$encodedId" +
-            "&page_size=1" +
-            "&lang=$lang"
+        val url = buildAddonByIdUrl(id = id, language = lang)
 
         try {
             val response = client.fetch(
@@ -112,24 +107,110 @@ class AMOSearchAddonsProvider(
                 if (!resp.isSuccess) {
                     return@withContext null
                 }
-                parseSearchResults(resp.body.string(Charsets.UTF_8), lang).firstOrNull()
+                parseAddonDetail(resp.body.string(Charsets.UTF_8), lang)
             }
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun parseSearchResults(json: String, language: String?): List<Addon> {
+    suspend fun searchAddons(
+        query: String,
+        page: Int = 1,
+        pageSize: Int = DEFAULT_SEARCH_PAGE_SIZE,
+        includeDesktopCompatible: Boolean = false,
+        language: String? = null,
+        readTimeoutInSeconds: Long? = null,
+    ): List<Addon> = withContext(ioDispatcher) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@withContext emptyList()
+        val lang = language ?: Locale.getDefault().language
+        val url = buildSearchUrl(
+            query = trimmed,
+            page = page,
+            pageSize = pageSize,
+            includeDesktopCompatible = includeDesktopCompatible,
+            language = lang,
+        )
+
+        val response = client.fetch(
+            Request(
+                url = url,
+                readTimeout = Pair(
+                    readTimeoutInSeconds ?: DEFAULT_READ_TIMEOUT_IN_SECONDS,
+                    TimeUnit.SECONDS
+                ),
+                conservative = true,
+            )
+        )
+
+        response.use { resp ->
+            if (!resp.isSuccess) {
+                throw java.io.IOException("Failed to search add-ons: HTTP ${resp.status}")
+            }
+            parseSearchResults(
+                json = resp.body.string(Charsets.UTF_8),
+                language = lang,
+                requireXpiDownloadUrl = includeDesktopCompatible,
+            )
+        }
+    }
+
+    internal fun buildAddonByIdUrl(id: String, language: String): String {
+        val encodedId = URLEncoder.encode(id.trim(), Charsets.UTF_8.name()).replace("+", "%20")
+        val encodedLang = URLEncoder.encode(language, Charsets.UTF_8.name())
+        return "$serverURL/$API_VERSION/addons/addon/$encodedId/?lang=$encodedLang"
+    }
+
+    internal fun buildSearchUrl(
+        query: String,
+        page: Int = 1,
+        pageSize: Int = DEFAULT_SEARCH_PAGE_SIZE,
+        includeDesktopCompatible: Boolean = false,
+        language: String = Locale.getDefault().language,
+    ): String {
+        val safePage = page.coerceAtLeast(1)
+        val safePageSize = pageSize.coerceIn(1, MAX_PAGE_SIZE)
+        val encodedQuery = URLEncoder.encode(query.trim(), Charsets.UTF_8.name())
+        val encodedLang = URLEncoder.encode(language, Charsets.UTF_8.name())
+        val appParam = if (includeDesktopCompatible) "" else "app=android&"
+        return "$serverURL/$API_VERSION/addons/search/" +
+            "?${appParam}type=extension" +
+            "&q=$encodedQuery" +
+            "&sort=relevance" +
+            "&page=$safePage" +
+            "&page_size=$safePageSize" +
+            "&lang=$encodedLang"
+    }
+
+    internal fun parseAddonDetail(json: String, language: String?): Addon {
+        val safeLang = language?.lowercase(Locale.getDefault())
+        return JSONObject(json).toAddon(safeLang)
+    }
+
+    internal fun parseSearchResults(
+        json: String,
+        language: String?,
+        requireXpiDownloadUrl: Boolean = false,
+    ): List<Addon> {
         val root = JSONObject(json)
-        val results = root.getJSONArray("results")
+        val results = root.optJSONArray("results") ?: return emptyList()
         val safeLang = language?.lowercase(Locale.getDefault())
         return (0 until results.length()).mapNotNull { i ->
             try {
-                results.getJSONObject(i).toAddon(safeLang)
+                results.getJSONObject(i).toAddon(safeLang).takeIf { addon ->
+                    addon.id.isNotBlank() &&
+                        (!requireXpiDownloadUrl || addon.downloadUrl.isXpiDownloadUrl())
+                }
             } catch (_: Exception) {
                 null
             }
         }
+    }
+
+    private fun String.isXpiDownloadUrl(): Boolean {
+        val pathPart = substringBefore('?').substringBefore('#')
+        return pathPart.endsWith(".xpi", ignoreCase = true)
     }
 
     // ── JSON → Addon mapping ────────────────────────────────────────────
@@ -284,5 +365,7 @@ class AMOSearchAddonsProvider(
         private const val DEFAULT_SERVER_URL = "https://services.addons.mozilla.org"
         private const val DEFAULT_READ_TIMEOUT_IN_SECONDS = 20L
         private const val DEFAULT_PAGE_SIZE = 50
+        private const val DEFAULT_SEARCH_PAGE_SIZE = 25
+        private const val MAX_PAGE_SIZE = 50
     }
 }

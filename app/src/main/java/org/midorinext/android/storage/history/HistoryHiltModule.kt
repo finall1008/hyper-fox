@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import mozilla.components.browser.storage.sync.PlacesHistoryStorage
 import mozilla.components.concept.storage.HistoryStorage
 import javax.inject.Singleton
 
@@ -13,15 +14,20 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object HistoryHiltModule {
     @Singleton
-    @Provides fun provideHistoryDatabase(@ApplicationContext context: Context)
-    : HistoryDatabase {
-        return HistoryDatabase.create(context)
-    }
+    @Provides
+    fun provideHyperFoxPlacesHistoryStorage(
+        @ApplicationContext context: Context,
+    ): HyperFoxPlacesHistoryStorage = HyperFoxPlacesHistoryStorage(context)
 
     @Singleton
-    @Provides fun provideHistoryStorage(
-        historyRepository: HistoryRepository
-    ) : HistoryStorage {
-        return historyRepository
-    }
+    @Provides
+    fun providePlacesHistoryStorage(
+        placesHistoryStorage: HyperFoxPlacesHistoryStorage,
+    ): PlacesHistoryStorage = placesHistoryStorage
+
+    @Singleton
+    @Provides
+    fun provideHistoryStorage(
+        historyRepository: HistoryRepository,
+    ): HistoryStorage = historyRepository
 }

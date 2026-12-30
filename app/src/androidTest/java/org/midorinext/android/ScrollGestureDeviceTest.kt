@@ -199,9 +199,9 @@ class ScrollGestureDeviceTest {
 
     @Test fun bookmarkSortMenuPersistsSelectionAndSupportsManualMoves(): Unit = runBlocking {
         val repository = org.midorinext.android.storage.bookmarks.BookmarksRepository(
-            org.midorinext.android.storage.bookmarks.BookmarksDatabase.create(app), app
+            mozilla.components.browser.storage.sync.PlacesBookmarksStorage(app), app
         )
-        val folder = repository.addFolder(repository.root.guid, "Sort integration fixture").getOrThrow()
+        val folder = repository.addFolder(repository.defaultInsertParentGuid, "Sort integration fixture").getOrThrow()
         try {
             repository.addItem(folder, "https://z.invalid", "Zulu fixture", 0u).getOrThrow()
             repository.addItem(folder, "https://a.invalid", "Alpha fixture", 1u).getOrThrow()

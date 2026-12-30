@@ -3,8 +3,10 @@ package org.midorinext.android.ui.browser.mozaccompose
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -15,6 +17,8 @@ import org.midorinext.android.R
 import org.midorinext.android.legacy.ClFeature
 import org.midorinext.android.mozac.downloads.openDownloadedFile
 import org.midorinext.android.mozac.pdf.PagePrintFailure
+import org.midorinext.android.sync.FxaSyncRuntime
+import org.midorinext.android.sync.FxaSyncViewModel
 import org.midorinext.android.ui.MidoriApplicationViewModel
 import org.midorinext.android.ui.browser.BrowserScreenViewModel
 import org.midorinext.android.ui.browser.toolbar.displayToolbarHeight
@@ -24,6 +28,10 @@ import org.midorinext.android.ui.browser.mozaccompose.downloads.DownloadFeature
 import org.midorinext.android.ui.browser.mozaccompose.permissions.PermissionsFeature
 import org.midorinext.android.ui.browser.mozaccompose.prompts.PromptFeature
 import mozilla.components.browser.state.state.content.DownloadState
+import mozilla.components.browser.state.store.BrowserStore
+import mozilla.components.concept.engine.Engine
+import mozilla.components.feature.accounts.FxaCapability
+import mozilla.components.feature.accounts.FxaWebChannelFeature
 import mozilla.components.feature.downloads.R as mozacR
 
 
@@ -122,9 +130,50 @@ fun GlobalFeatures(
         appPreferences = appPreferences,
     )
 
+    val fxaSyncViewModel: FxaSyncViewModel = hiltViewModel()
+    val fxaRuntime by fxaSyncViewModel.runtime.collectAsStateWithLifecycle()
+    FxaWebChannelComposeFeature(
+        engine = viewModel.engine,
+        store = viewModel.store,
+        runtime = fxaRuntime,
+        onOAuthLoginCommand = fxaSyncViewModel::onWebChannelOAuthLogin,
+    )
+
     val session by viewModel.currentEngineSession.collectAsStateWithLifecycle()
     ToolbarAlwaysVisibleWhenScrolledToTopFeature(
         toolbarState = viewModel.toolbarState,
         session = session
     )
+}
+
+@Composable
+private fun FxaWebChannelComposeFeature(
+    engine: Engine,
+    store: BrowserStore,
+    runtime: FxaSyncRuntime?,
+    onOAuthLoginCommand: () -> Unit,
+) {
+    if (runtime == null) return
+    val feature = remember(engine, store, runtime.accountManager, runtime.serverConfig) {
+        FxaWebChannelFeature(
+            customTabSessionId = null,
+            runtime = engine,
+            store = store,
+            accountManager = runtime.accountManager,
+            serverConfig = runtime.serverConfig,
+            fxaCapabilities = setOf(
+                FxaCapability.ChooseWhatToSync,
+                FxaCapability.PairingV2,
+            ),
+            onCommandExecuted = { command ->
+                if (command == FxaWebChannelFeature.Companion.WebChannelCommand.OAUTH_LOGIN) {
+                    onOAuthLoginCommand()
+                }
+            },
+        )
+    }
+    DisposableEffect(feature) {
+        feature.start()
+        onDispose { feature.stop() }
+    }
 }

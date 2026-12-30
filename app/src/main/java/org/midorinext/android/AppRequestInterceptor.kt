@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.net.toUri
 import org.midorinext.android.preferences.app.AppPreferencesRepository
 import org.midorinext.android.adblock.DesktopHostFilter
+import org.midorinext.android.sync.FxaSyncManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import mozilla.components.browser.errorpages.ErrorPages
 import mozilla.components.concept.engine.request.ErrorType
@@ -20,6 +21,7 @@ class AppRequestInterceptor @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appPreferencesRepository: AppPreferencesRepository,
     private val desktopHostFilter: DesktopHostFilter,
+    private val fxaSyncManager: dagger.Lazy<FxaSyncManager>,
 ) : RequestInterceptor {
     private val openLinksInApp: Boolean
         get() = appPreferencesRepository.snapshot.value?.openLinksInApp == true
@@ -43,6 +45,24 @@ class AppRequestInterceptor @Inject constructor(
     ): RequestInterceptor.InterceptionResponse? {
         if (!isSubframeRequest && !isRedirect) {
             desktopHostFilter.beginPage(engineSession, uri)
+        }
+
+        val syncManager = fxaSyncManager.get()
+        syncManager.interceptAuthRequest(
+            engineSession = engineSession,
+            uri = uri,
+            lastUri = lastUri,
+            hasUserGesture = hasUserGesture,
+            isSameDomain = isSameDomain,
+            isRedirect = isRedirect,
+            isDirectNavigation = isDirectNavigation,
+            isSubframeRequest = isSubframeRequest,
+        )?.let { return it }
+
+        // Keep Firefox Accounts sign-in and pairing flows inside HyperFox instead of handing off
+        // accounts.firefox.com to an external browser via Android App Links.
+        if (syncManager.isProtectedFxaUrl(uri)) {
+            return null
         }
 
         val response = appLinksInterceptor.onLoadRequest(

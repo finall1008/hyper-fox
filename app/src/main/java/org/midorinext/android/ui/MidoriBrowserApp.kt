@@ -3,6 +3,7 @@ package org.midorinext.android.ui
 import org.midorinext.android.usecases.SearchEngines
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,9 +18,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import org.midorinext.android.sync.FxaSyncViewModel
 import org.midorinext.android.ui.nav.MidoriNavHost
 import org.midorinext.android.ui.nav.NavDestination
 import org.midorinext.android.ui.nav.returnToBrowser
+import org.midorinext.android.ui.sync.FirefoxSyncActions
+import org.midorinext.android.ui.sync.LocalFirefoxSyncActions
+import org.midorinext.android.ui.sync.LocalFirefoxSyncUiState
 import kotlinx.coroutines.flow.StateFlow
 import org.midorinext.android.ui.theme.MidoriBrowserTheme
 import org.midorinext.android.ui.theme.darkColorScheme
@@ -45,6 +52,7 @@ import org.midorinext.android.ui.extensions.ExtensionPrompt
 @Composable
 fun MidoriBrowserApp(
     applicationViewModel: MidoriApplicationViewModel = hiltViewModel(),
+    fxaSyncViewModel: FxaSyncViewModel = hiltViewModel(),
     showBrowser: StateFlow<Boolean>? = null,
     pendingBrowserRequests: StateFlow<Int>? = null,
     onBrowserShown: () -> Unit = {},
@@ -75,6 +83,40 @@ fun MidoriBrowserApp(
     }
 
     val navController = rememberNavController()
+    val firefoxSyncUiState by fxaSyncViewModel.uiState.collectAsStateWithLifecycle()
+    val qrScannerLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents?.trim()
+        if (!contents.isNullOrEmpty()) {
+            fxaSyncViewModel.handleQrPairingUrl(contents)
+        }
+    }
+    val launchQrScanner = remember(qrScannerLauncher) {
+        {
+            qrScannerLauncher.launch(
+                ScanOptions().apply {
+                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    setBeepEnabled(false)
+                    setOrientationLocked(true)
+                },
+            )
+        }
+    }
+    DisposableEffect(fxaSyncViewModel, launchQrScanner) {
+        fxaSyncViewModel.controller.bindQrScanLauncher(launchQrScanner)
+        onDispose { fxaSyncViewModel.controller.bindQrScanLauncher(null) }
+    }
+    val firefoxSyncActions = remember(fxaSyncViewModel, launchQrScanner) {
+        object : FirefoxSyncActions by fxaSyncViewModel.actions {
+            override fun pairWithQr() {
+                launchQrScanner()
+            }
+        }
+    }
+    LaunchedEffect(fxaSyncViewModel, navController) {
+        fxaSyncViewModel.navigateToBrowserEvents.collect {
+            navController.returnToBrowser()
+        }
+    }
     val browserRequested = showBrowser?.collectAsStateWithLifecycle()?.value == true
     val pendingRequests = pendingBrowserRequests?.collectAsStateWithLifecycle()?.value ?: 0
     LaunchedEffect(browserRequested, showOnboarding) {
@@ -136,27 +178,32 @@ fun MidoriBrowserApp(
                 }
             )
         } else {
-            Scaffold(
-                modifier = Modifier.imePadding(),
-                contentWindowInsets = if (isFullScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
-                snackbarHost = {
-                    SnackbarHost(
-                        hostState = applicationViewModel.snackbarHostState,
-                        modifier = Modifier.offset(
-                            y = if (resolvedToolbarPosition == ToolbarPosition.BOTTOM) (-64).dp else 0.dp
+            CompositionLocalProvider(
+                LocalFirefoxSyncUiState provides firefoxSyncUiState,
+                LocalFirefoxSyncActions provides firefoxSyncActions,
+            ) {
+                Scaffold(
+                    modifier = Modifier.imePadding(),
+                    contentWindowInsets = if (isFullScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = applicationViewModel.snackbarHostState,
+                            modifier = Modifier.offset(
+                                y = if (resolvedToolbarPosition == ToolbarPosition.BOTTOM) (-64).dp else 0.dp
+                            )
                         )
+                    },
+                ) { scaffoldPadding ->
+                    MidoriNavHost(
+                        allowSafetyTab = pendingRequests == 0,
+                        navController = navController,
+                        appViewModel = applicationViewModel,
+                        onTabsPrivacyChanged = { trayPrivacy = it },
+                        modifier = Modifier.padding(scaffoldPadding).consumeWindowInsets(scaffoldPadding)
                     )
-                },
-            ) { scaffoldPadding ->
-                MidoriNavHost(
-                    allowSafetyTab = pendingRequests == 0,
-                    navController = navController,
-                    appViewModel = applicationViewModel,
-                    onTabsPrivacyChanged = { trayPrivacy = it },
-                    modifier = Modifier.padding(scaffoldPadding).consumeWindowInsets(scaffoldPadding)
-                )
-                ZapFeature(state = applicationViewModel.zapState)
-                ExtensionPrompt()
+                    ZapFeature(state = applicationViewModel.zapState)
+                    ExtensionPrompt()
+                }
             }
         }
     }

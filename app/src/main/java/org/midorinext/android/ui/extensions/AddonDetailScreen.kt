@@ -29,7 +29,10 @@ fun AddonDetailScreen(
     viewModel: ExtensionViewModel
 ) {
     val addons by viewModel.addons.collectAsStateWithLifecycle()
-    val addon = remember(addons, addonId) { addons.find { it.id == addonId } }
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val addon = remember(addons, searchResults, addonId) {
+        addons.find { it.id == addonId } ?: searchResults.find { it.id == addonId }
+    }
     val installingAddonId by viewModel.installingAddonId.collectAsStateWithLifecycle()
     val webExtensionStates by viewModel.webExtensionStates.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()

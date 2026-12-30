@@ -34,6 +34,8 @@ protobuf = "4.35.0"
 room = "2.8.5"
 work = "2.12.0"
 mozac = "162.0.1"
+appservices = "162.0"
+zxing-embedded = "4.3.0"
 
 # Plugins
 android-gradle-plugin = "9.1.1"
@@ -98,13 +100,19 @@ room-paging = { group = "androidx.room", name = "room-paging", version.ref = "ro
 room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
 # Mozilla android components
 mozac-concept-engine = { group = "org.mozilla.components", name = "concept-engine", version.ref = "mozac" }
+mozac-concept-storage = { group = "org.mozilla.components", name = "concept-storage", version.ref = "mozac" }
+mozac-concept-sync = { group = "org.mozilla.components", name = "concept-sync", version.ref = "mozac" }
+mozac-concept-toolbar = { group = "org.mozilla.components", name = "concept-toolbar", version.ref = "mozac" }
 mozac-browser-engine-gecko = { group = "org.mozilla.components", name = "browser-engine-gecko", version.ref = "mozac" }
 mozac-browser-errorpages = { group = "org.mozilla.components", name = "browser-errorpages", version.ref = "mozac" }
 mozac-browser-state = { group = "org.mozilla.components", name = "browser-state", version.ref = "mozac" }
 mozac-browser-session-storage = { group = "org.mozilla.components", name = "browser-session-storage", version.ref = "mozac" }
+mozac-browser-storage-sync = { group = "org.mozilla.components", name = "browser-storage-sync", version.ref = "mozac" }
 mozac-browser-thumbnails = { group = "org.mozilla.components", name = "browser-thumbnails", version.ref = "mozac" }
 mozac-browser-icons = { group = "org.mozilla.components", name = "browser-icons", version.ref = "mozac" }
+mozac-feature-accounts = { group = "org.mozilla.components", name = "feature-accounts", version.ref = "mozac" }
 mozac-feature-session = { group = "org.mozilla.components", name = "feature-session", version.ref = "mozac" }
+mozac-feature-syncedtabs = { group = "org.mozilla.components", name = "feature-syncedtabs", version.ref = "mozac" }
 mozac-feature-tabs = { group = "org.mozilla.components", name = "feature-tabs", version.ref = "mozac" }
 mozac-feature-contextmenu = { group = "org.mozilla.components", name = "feature-contextmenu", version.ref = "mozac" }
 mozac-feature-sitepermissions = { group = "org.mozilla.components", name = "feature-sitepermissions", version.ref = "mozac" }
@@ -116,6 +124,7 @@ mozac-feature-intent = { group = "org.mozilla.components", name = "feature-inten
 mozac-feature-webcompat = { group = "org.mozilla.components", name = "feature-webcompat", version.ref = "mozac" }
 mozac-feature-media = { group = "org.mozilla.components", name = "feature-media", version.ref = "mozac" }
 mozac-feature-readerview = { group = "org.mozilla.components", name = "feature-readerview", version.ref = "mozac" }
+mozac-service-firefox-accounts = { group = "org.mozilla.components", name = "service-firefox-accounts", version.ref = "mozac" }
 mozac-support-utils = { group = "org.mozilla.components", name = "support-utils", version.ref = "mozac" }
 mozac-support-ktx = { group = "org.mozilla.components", name = "support-ktx", version.ref = "mozac" }
 mozac-support-appservices = { group = "org.mozilla.components", name = "support-appservices", version.ref = "mozac" }
@@ -127,6 +136,7 @@ mozac-ui-widgets = { group = "org.mozilla.components", name = "ui-widgets", vers
 mozac-ui-icons = { group = "org.mozilla.components", name = "ui-icons", version.ref = "mozac" }
 mozac-lib-fetch-httpurlconnection = { group = "org.mozilla.components", name = "lib-fetch-httpurlconnection", version.ref = "mozac" }
 mozac-lib-publicsuffixlist = { group = "org.mozilla.components", name = "lib-publicsuffixlist", version.ref = "mozac" }
+appservices-full-megazord-libsForTests = { group = "org.mozilla.appservices", name = "full-megazord-libsForTests", version.ref = "appservices" }
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junit-androidx" }
@@ -134,6 +144,7 @@ json = { group = "org.json", name = "json", version.ref = "json" }
 espresso = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
 # Others
 protobuf = { group = "com.google.protobuf", name = "protobuf-javalite", version.ref = "protobuf" }
+zxing-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxing-embedded" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }

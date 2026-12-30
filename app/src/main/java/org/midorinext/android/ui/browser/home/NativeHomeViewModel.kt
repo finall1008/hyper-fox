@@ -65,7 +65,7 @@ class NativeHomeViewModel @Inject constructor(
         )
     }
 
-    suspend fun savedBookmarks(): List<HomePage> = bookmarksProvider.get().searchBookmarks("", 100)
+    suspend fun savedBookmarks(): List<HomePage> = bookmarksProvider.get().getRecentBookmarks(100)
         .getOrNull().orEmpty().mapNotNull { bookmark ->
             bookmark.url?.let(::publicHomeUrl)?.let { url ->
                 HomePage(bookmark.title?.ifBlank { null } ?: recentHomeSiteKey(url).orEmpty(), url)

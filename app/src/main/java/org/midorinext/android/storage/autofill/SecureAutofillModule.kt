@@ -22,6 +22,7 @@ import mozilla.components.service.sync.autofill.AutofillCreditCardsAddressesStor
 import mozilla.components.service.sync.autofill.GeckoCreditCardsAddressesStorageDelegate
 import mozilla.components.service.sync.logins.SyncableLoginsStorage
 import org.midorinext.android.preferences.app.AppPreferences
+import org.midorinext.android.preferences.app.PasswordManagerMode
 import org.midorinext.android.diagnostics.DiagnosticOperation
 import org.midorinext.android.diagnostics.DiagnosticsErrors
 import org.mozilla.geckoview.Autocomplete
@@ -33,6 +34,8 @@ import javax.inject.Singleton
 /** Fast, process-local preference snapshot used by Gecko's synchronous delegates. */
 @Singleton
 class AutofillPreferenceState @Inject constructor() {
+    @Volatile var passwordManagerMode: PasswordManagerMode = PasswordManagerMode.PASSWORD_MANAGER_SYSTEM_AUTOFILL
+        private set
     @Volatile var savePasswordsEnabled: Boolean = false
         private set
     @Volatile var passwordAutofillEnabled: Boolean = false
@@ -42,7 +45,18 @@ class AutofillPreferenceState @Inject constructor() {
     @Volatile var cardAutofillEnabled: Boolean = false
         private set
 
+    val isBuiltInLoginAutofillActive: Boolean
+        get() = passwordManagerMode == PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC && passwordAutofillEnabled
+
+    val isBuiltInLoginSaveActive: Boolean
+        get() = passwordManagerMode == PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC && savePasswordsEnabled
+
     fun update(preferences: AppPreferences) {
+        passwordManagerMode = if (preferences.passwordManagerMode == PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC) {
+            PasswordManagerMode.PASSWORD_MANAGER_BUILTIN_SYNC
+        } else {
+            PasswordManagerMode.PASSWORD_MANAGER_SYSTEM_AUTOFILL
+        }
         savePasswordsEnabled = preferences.savePasswordsEnabled
         passwordAutofillEnabled = preferences.passwordAutofillEnabled
         addressAutofillEnabled = preferences.autofillAddressesEnabled
@@ -57,7 +71,7 @@ object SecureAutofillModule {
     @Singleton
     fun provideSecurePreferences(
         @ApplicationContext context: Context,
-    ): SecureAbove22Preferences = SecureAbove22Preferences(context, "midori_secure_storage_keys")
+    ): SecureAbove22Preferences = SecureAbove22Preferences(context, "hyperfox_secure_storage_keys")
 
     @Provides
     @Singleton
@@ -157,28 +171,29 @@ internal class SafeAutocompleteStorageDelegate(
 
     override fun onLoginUsed(login: Autocomplete.LoginEntry, usedFields: Int) {
         val guid = login.guid?.takeIf { it.isNotEmpty() } ?: return
-        if (!preferenceState.passwordAutofillEnabled) return
+        if (!preferenceState.isBuiltInLoginAutofillActive) return
         launchSafely("recording login usage") { loginRepository.markUsed(guid) }
     }
 
     override fun onLoginFetch(domain: String): GeckoResult<Array<Autocomplete.LoginEntry>> =
-        geckoResult(emptyArray()) {
-            if (!preferenceState.passwordAutofillEnabled) {
-                emptyArray()
-            } else {
-                loginRepository.fetch(domain)
-                    .takeIf { preferenceState.passwordAutofillEnabled }.orEmpty()
-                    .map { it.toLoginEntry() }
-                    .toTypedArray()
-            }
+        geckoResult(emptyArray()) { fetchLoginsForDomain(domain) }
+
+    internal suspend fun fetchLoginsForDomain(domain: String): Array<Autocomplete.LoginEntry> =
+        if (!preferenceState.isBuiltInLoginAutofillActive) {
+            emptyArray()
+        } else {
+            loginRepository.fetch(domain)
+                .takeIf { preferenceState.isBuiltInLoginAutofillActive }.orEmpty()
+                .map { it.toLoginEntry() }
+                .toTypedArray()
         }
 
     override fun onLoginSave(login: Autocomplete.LoginEntry) {
+        if (!preferenceState.isBuiltInLoginSaveActive) return
         // The prompt persists before confirming Gecko; repeated callbacks must not recreate deleted records.
         val authorization = loginRepository.takeSaveAuthorization(login.toLoginEntry()) ?: return
-        if (!preferenceState.savePasswordsEnabled) return
         launchSafely("saving a login") {
-            if (preferenceState.savePasswordsEnabled) loginRepository.save(authorization)
+            if (preferenceState.isBuiltInLoginSaveActive) loginRepository.save(authorization)
         }
     }
 

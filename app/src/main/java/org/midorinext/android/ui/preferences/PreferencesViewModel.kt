@@ -262,6 +262,10 @@ class PreferencesViewModel @Inject constructor(
         )
     }
 
+    fun updatePasswordManagerMode(mode: PasswordManagerMode) {
+        viewModelScope.launch { appPreferencesRepository.updatePasswordManagerMode(mode) }
+    }
+
     fun updateSavePasswordsEnabled(enabled: Boolean) {
         viewModelScope.launch { appPreferencesRepository.updateSavePasswordsEnabled(enabled) }
     }

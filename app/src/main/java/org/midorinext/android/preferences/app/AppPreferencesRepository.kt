@@ -514,6 +514,13 @@ class AppPreferencesRepository internal constructor(
         }
     }
 
+    suspend fun updatePasswordManagerMode(mode: PasswordManagerMode) {
+        if (mode == PasswordManagerMode.UNRECOGNIZED) return
+        datastore.updateData { preferences ->
+            preferences.toBuilder().setPasswordManagerMode(mode).build()
+        }
+    }
+
     suspend fun updateSavePasswordsEnabled(enabled: Boolean) {
         datastore.updateData { preferences ->
             preferences.toBuilder().setSavePasswordsEnabled(enabled).build()

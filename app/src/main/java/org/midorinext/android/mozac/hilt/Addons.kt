@@ -21,24 +21,27 @@ import javax.inject.Singleton
 object AddonsHiltModule {
 
     /**
-     * Provides an [AddonsProvider] backed by the AMO Search API (v5).
-     *
-     * This returns the full list of recommended Android extensions instead of
-     * the limited collection endpoint, giving users access to ~30+ vetted
-     * extensions.
+     * Provides the concrete [AMOSearchAddonsProvider] backed by the AMO Search API (v5),
+     * shared by both [AddonManager] and full-catalog search in [ExtensionManager].
      */
     @Singleton
     @Provides
-    fun provideAddonsProvider(
+    fun provideAmoSearchAddonsProvider(
         @ApplicationContext context: Context,
         client: Client
-    ): AddonsProvider {
+    ): AMOSearchAddonsProvider {
         return AMOSearchAddonsProvider(
             context = context,
             client = client,
             maxCacheAgeInMinutes = 7 * 24 * 60
         )
     }
+
+    @Singleton
+    @Provides
+    fun provideAddonsProvider(
+        amoSearchAddonsProvider: AMOSearchAddonsProvider,
+    ): AddonsProvider = amoSearchAddonsProvider
 
     /**
      * Provides the [AddonManager] that orchestrates install / uninstall /

@@ -1,12 +1,15 @@
 package org.midorinext.android.ui.extensions
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,9 +18,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import mozilla.components.browser.state.state.WebExtensionState
 import mozilla.components.browser.state.store.BrowserStore
+import mozilla.components.concept.engine.webextension.InstallationMethod
 import mozilla.components.concept.engine.webextension.PermissionPromptResponse
 import mozilla.components.concept.engine.webextension.WebExtensionInstallException
 import mozilla.components.feature.addons.Addon
@@ -25,11 +30,14 @@ import mozilla.components.lib.state.ext.flow
 import org.midorinext.android.R
 import org.midorinext.android.extensions.ExtensionItem
 import org.midorinext.android.extensions.ExtensionManager
+import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
 private const val TAG = "ExtensionViewModel"
 private const val INSTALL_TIMEOUT_MS = 120_000L
 private const val TECHNICAL_AND_INTERACTION_PERMISSION = "technicalAndInteraction"
+private const val XPI_CACHE_DIR = "XPIs"
 
 enum class ExtensionUiError(@StringRes val messageRes: Int) {
     LOAD(R.string.extensions_error_load_actionable),
@@ -69,6 +77,17 @@ class ExtensionViewModel @Inject constructor(
 
     private val _installingAddonId = MutableStateFlow<String?>(null)
     val installingAddonId: StateFlow<String?> = _installingAddonId.asStateFlow()
+
+    private val _searchResults = MutableStateFlow<List<Addon>>(emptyList())
+    val searchResults: StateFlow<List<Addon>> = _searchResults.asStateFlow()
+
+    private val _searchLoading = MutableStateFlow(false)
+    val searchLoading: StateFlow<Boolean> = _searchLoading.asStateFlow()
+
+    private val _searchError = MutableStateFlow<String?>(null)
+    val searchError: StateFlow<String?> = _searchError.asStateFlow()
+
+    private var searchJob: Job? = null
 
     init {
         loadAddons()
@@ -171,7 +190,86 @@ class ExtensionViewModel @Inject constructor(
         }
     }
 
-    fun getAddonById(addonId: String): Addon? = _addons.value.find { it.id == addonId }
+    fun searchAddons(query: String, includeDesktopCompatible: Boolean = false) {
+        val trimmed = query.trim()
+        searchJob?.cancel()
+        if (trimmed.isEmpty()) {
+            _searchResults.value = emptyList()
+            _searchLoading.value = false
+            _searchError.value = null
+            return
+        }
+        searchJob = viewModelScope.launch {
+            _searchLoading.value = true
+            _searchError.value = null
+            try {
+                _searchResults.value = extensionManager.searchAddons(
+                    query = trimmed,
+                    includeDesktopCompatible = includeDesktopCompatible,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to search add-ons for '$trimmed'", e)
+                _searchError.value = e.localizedMessage ?: "Search failed"
+            } finally {
+                _searchLoading.value = false
+            }
+        }
+    }
+
+    fun clearSearch() {
+        searchJob?.cancel()
+        searchJob = null
+        _searchResults.value = emptyList()
+        _searchLoading.value = false
+        _searchError.value = null
+    }
+
+    fun installFromLocalUri(context: Context, uri: Uri) {
+        if (_isLoading.value) return
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
+            _installSuccess.value = false
+            var tempFile: File? = null
+            try {
+                tempFile = withContext(Dispatchers.IO) {
+                    val xpiDir = File(appContext.cacheDir, XPI_CACHE_DIR).apply { mkdirs() }
+                    val dest = File(xpiDir, "local_${System.currentTimeMillis()}.xpi")
+                    appContext.contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().use { output -> input.copyTo(output) }
+                    } ?: throw IOException("Unable to open local XPI URI: $uri")
+                    dest
+                }
+                val fileUri = Uri.fromFile(tempFile).toString()
+                withTimeout(INSTALL_TIMEOUT_MS) {
+                    extensionManager.install(fileUri, InstallationMethod.FROM_FILE)
+                }
+                _installSuccess.value = true
+                loadAddons(allowCache = false)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Timed out installing local XPI", e)
+                _error.value = ExtensionUiError.ACTION
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (e !is WebExtensionInstallException.UserCancelled) {
+                    Log.e(TAG, "Failed to install local XPI from $uri", e)
+                    _error.value = ExtensionUiError.ACTION
+                }
+            } finally {
+                tempFile?.let { file ->
+                    withContext(Dispatchers.IO) { runCatching { file.delete() } }
+                }
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun getAddonById(addonId: String): Addon? =
+        _addons.value.find { it.id == addonId }
+            ?: _searchResults.value.find { it.id == addonId }
 
     fun clearError() { _error.value = null }
     fun clearInstallSuccess() { _installSuccess.value = false }
