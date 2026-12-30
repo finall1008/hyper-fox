@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.midorinext.android.StartupTiming
 import org.midorinext.android.adblock.LegacyBlockerMigration
+import org.midorinext.android.mozac.GeckoProfileLockRecovery
 import org.midorinext.android.newtab.migration.LegacyHomeMigration
 import dagger.Module
 import dagger.Provides
@@ -40,6 +41,7 @@ object GeckoHiltModule {
     ): GeckoRuntime {
         assert(context.isMainProcess())
         return StartupTiming.measure("gecko_runtime") {
+            GeckoProfileLockRecovery.recoverIfNeeded(context.filesDir)
             GeckoRuntime.create(context, settings).apply {
                 setAutocompleteStorageDelegate(autocompleteStorageDelegate)
             }
