@@ -29,6 +29,7 @@ object GeckoPreferences {
     private const val BACKGROUND_VIDEO_SUSPEND_PREF = "media.suspend-background-video.enabled"
     private val jpegXlConfigured = AtomicBoolean(false)
     private val backgroundVideoSuspensionConfigured = AtomicBoolean(false)
+    private val systemWebFontsConfigured = AtomicBoolean(false)
     private var forcedDarkWebsiteColors = false
 
     data class UserSettings(
@@ -51,6 +52,7 @@ object GeckoPreferences {
         applyDnsSettings(runtime, settings.dohProvider)
         enableJpegXl()
         disableBackgroundVideoSuspension()
+        applySystemWebFonts()
     }
 
     fun forceDarkWebsiteColors(enabled: Boolean) {
@@ -117,6 +119,37 @@ object GeckoPreferences {
                 { error ->
                     backgroundVideoSuspensionConfigured.set(false)
                     Log.e(LOG_TAG, "Could not disable Gecko background video suspension", error)
+                },
+            )
+        }
+    }
+
+    /**
+     * Prefer Xiaomi MiSans over Noto Sans CJK / Roboto on HyperOS / MIUI devices while keeping
+     * non-Xiaomi devices on Gecko's stock font list and fingerprinting visibility defaults.
+     */
+    private fun applySystemWebFonts() {
+        if (!systemWebFontsConfigured.compareAndSet(false, true)) return
+
+        val fontPrefs = SystemWebFontConfig.buildGeckoPrefs(SystemWebFontConfig.detectInstalledMiSans())
+        if (fontPrefs.isEmpty()) return
+
+        val updates = fontPrefs.map { (key, value) ->
+            SetGeckoPreference.setStringPref(key, value, PREF_BRANCH_DEFAULT)
+        }
+        runOnUiThread {
+            GeckoPreferenceController.setGeckoPrefs(updates).accept(
+                { result ->
+                    if (result?.values?.all { it } == true) {
+                        Log.d(LOG_TAG, "Applied system MiSans web font defaults (${updates.size} prefs)")
+                    } else {
+                        systemWebFontsConfigured.set(false)
+                        Log.e(LOG_TAG, "Gecko did not apply all system MiSans web font preferences")
+                    }
+                },
+                { error ->
+                    systemWebFontsConfigured.set(false)
+                    Log.e(LOG_TAG, "Could not apply system MiSans web font preferences", error)
                 },
             )
         }
