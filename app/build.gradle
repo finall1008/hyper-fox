@@ -1,4 +1,5 @@
 import groovy.xml.XmlSlurper
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -16,10 +17,47 @@ def readEnv = { String key ->
     value != null && !value.trim().isEmpty() ? value.trim() : null
 }
 
-def releaseStoreFile = readEnv("RELEASE_STORE_FILE")
-def releaseStorePassword = readEnv("RELEASE_STORE_PASSWORD")
-def releaseKeyAlias = readEnv("RELEASE_KEY_ALIAS")
-def releaseKeyPassword = readEnv("RELEASE_KEY_PASSWORD") ?: releaseStorePassword
+// 正式签名，按优先级：
+// 1. CI：环境变量 RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD；
+// 2. 本地：根目录 keystore.properties 指向 jks，密码优先读取文件字段或 macOS 钥匙串。
+// 都没有时退回 debug 签名，keystore.properties 与 jks 均不入库。
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.isFile()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def readProp = { String key ->
+    def value = keystoreProps.getProperty(key)
+    value != null && !value.trim().isEmpty() ? value.trim() : null
+}
+def resolveKeychainPassword = {
+    def service = readProp("keychainService")
+    def account = readProp("keychainAccount")
+    if (service == null || account == null || !new File("/usr/bin/security").canExecute()) {
+        return null
+    }
+    try {
+        def proc = new ProcessBuilder("/usr/bin/security", "find-generic-password", "-s", service, "-a", account, "-w")
+            .redirectErrorStream(false)
+            .start()
+        def output = proc.inputStream.getText("UTF-8").trim()
+        proc.waitFor()
+        return proc.exitValue() == 0 && !output.isEmpty() ? output : null
+    } catch (Exception ignored) {
+        return null
+    }
+}
+
+def releaseStoreFile = readEnv("RELEASE_STORE_FILE") ?: readProp("storeFile")
+def releaseKeyAlias = readEnv("RELEASE_KEY_ALIAS") ?: readProp("keyAlias")
+def releaseStorePassword = readEnv("RELEASE_STORE_PASSWORD") ?: readProp("storePassword")
+def releaseKeyPassword = readEnv("RELEASE_KEY_PASSWORD") ?: readProp("keyPassword")
+if (releaseStoreFile != null && (releaseStorePassword == null || releaseKeyPassword == null)) {
+    def keychainPw = resolveKeychainPassword()
+    if (releaseStorePassword == null) releaseStorePassword = keychainPw
+    if (releaseKeyPassword == null) releaseKeyPassword = keychainPw ?: releaseStorePassword
+}
+if (releaseKeyPassword == null) releaseKeyPassword = releaseStorePassword
 def hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null && releaseKeyAlias != null
 
 android {

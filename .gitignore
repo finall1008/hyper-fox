@@ -4,6 +4,8 @@
 /.idea
 /local.properties
 /keystore.properties
+/signing/
+/dist/
 /fastlane/report.xml
 /.kotlin/
 /build/
