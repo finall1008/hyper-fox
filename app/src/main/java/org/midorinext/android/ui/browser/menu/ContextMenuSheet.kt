@@ -1,17 +1,34 @@
 package org.midorinext.android.ui.browser.menu
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
 import mozilla.components.concept.engine.HitResult
 import mozilla.components.feature.contextmenu.ContextMenuCandidate
 import org.midorinext.android.R
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ContextMenuSheet(
@@ -46,6 +63,7 @@ internal fun ContextMenuSheet(
 
 @Composable
 private fun ContextMenuHeader(hit: HitResult) {
+    val colors = MiuixTheme.colorScheme
     val title = when (hit) {
         is HitResult.UNKNOWN -> hit.linkText
         is HitResult.IMAGE -> hit.title
@@ -57,20 +75,48 @@ private fun ContextMenuHeader(hit: HitResult) {
         is HitResult.IMAGE_SRC -> hit.uri
         else -> hit.src
     }.take(ContextMenuCandidate.MAX_TITLE_LENGTH)
+
     Row(
-        modifier = Modifier.fillMaxWidth().testTag("context_menu_sheet")
-            .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("context_menu_sheet")
+            .padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(painterResource(R.drawable.icons_internet), contentDescription = null,
-            modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(TeakContinuousCornerShape(12.dp))
+                .background(colors.surfaceContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.icons_internet),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = colors.onSurfaceVariantSummary,
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = title,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text(url, style = if (title == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = url,
+                fontSize = if (title == null) 15.sp else 12.5.sp,
+                fontWeight = if (title == null) FontWeight.Medium else FontWeight.Normal,
+                color = if (title == null) colors.onSurface else colors.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

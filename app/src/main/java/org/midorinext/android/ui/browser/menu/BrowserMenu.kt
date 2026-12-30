@@ -11,10 +11,21 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mozilla.components.support.ktx.android.content.share
+import mozilla.components.ui.icons.R as iconsR
 import org.midorinext.android.R
 import org.midorinext.android.ext.activity
 import org.midorinext.android.ext.defaultBrowserStatus
@@ -37,7 +49,8 @@ import org.midorinext.android.ui.animation.LocalReduceMotion
 import org.midorinext.android.ui.animation.MidoriMotion
 import org.midorinext.android.ui.browser.BrowserScreenViewModel
 import org.midorinext.android.ui.nav.NavDestination
-import mozilla.components.ui.icons.R as iconsR
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun BrowserMenu(
@@ -45,119 +58,129 @@ fun BrowserMenu(
     onDismissRequest: () -> Unit,
     navigateTo: (NavDestination) -> Unit,
     viewModel: BrowserScreenViewModel,
-    applicationViewModel: MidoriApplicationViewModel
+    applicationViewModel: MidoriApplicationViewModel,
 ) {
     var showTranslationSheet by rememberSaveable { mutableStateOf(false) }
     var defaultPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    var showMoreOptions by rememberSaveable { mutableStateOf(false) }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    if (expanded) {
-        val currentUrl by viewModel.currentUrl.collectAsStateWithLifecycle()
-        val showQuitApp by applicationViewModel.showQuitApp.collectAsStateWithLifecycle()
-        val extensions by viewModel.installedMenuExtensions.collectAsStateWithLifecycle()
-        val context = LocalContext.current
-        val focusManager = LocalFocusManager.current
-        val keyboard = LocalSoftwareKeyboardController.current
-        LaunchedEffect(Unit) {
+    val currentUrl by viewModel.currentUrl.collectAsStateWithLifecycle()
+    val showQuitApp by applicationViewModel.showQuitApp.collectAsStateWithLifecycle()
+    val extensions by viewModel.installedMenuExtensions.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    var defaultBrowser by remember(context) {
+        mutableStateOf(context.defaultBrowserStatus())
+    }
+    val defaultLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        defaultBrowser = context.defaultBrowserStatus()
+        defaultPromptDismissed = defaultBrowser.isDefault
+    }
+
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            showMoreOptions = false
+            defaultBrowser = context.defaultBrowserStatus()
             viewModel.toolbarState.updateFocus(false)
             focusManager.clearFocus()
             keyboard?.hide()
         }
-        var showMoreOptions by rememberSaveable { mutableStateOf(false) }
-        var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-        var defaultBrowser by remember(context) {
-            mutableStateOf(context.defaultBrowserStatus())
-        }
-        val defaultLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            defaultBrowser = context.defaultBrowserStatus()
-            defaultPromptDismissed = defaultBrowser.isDefault
-        }
-        val showPageActions = currentUrl.isExternalPage() && !viewModel.isNewTabUrl(currentUrl)
+    }
 
-        val queueAction: (() -> Unit, () -> Unit) -> Unit = { action, dismiss ->
-            if (pendingAction == null) {
-                pendingAction = action
-                dismiss()
-            }
+    val showPageActions = currentUrl.isExternalPage() && !viewModel.isNewTabUrl(currentUrl)
+    val queueAction: (() -> Unit, () -> Unit) -> Unit = { action, dismiss ->
+        if (pendingAction == null) {
+            pendingAction = action
+            dismiss()
         }
-        BrowserMenuSheet(
-            onDismissRequest = {
-                val action = pendingAction
-                pendingAction = null
-                onDismissRequest()
-                action?.invoke()
+    }
+
+    BrowserMenuSheet(
+        show = expanded,
+        onDismissRequest = {
+            val action = pendingAction
+            pendingAction = null
+            onDismissRequest()
+            action?.invoke()
+        },
+        navigation = if (showPageActions) {
+            { dismiss -> BrowserNavigation(viewModel) { action -> queueAction(action, dismiss) } }
+        } else null,
+    ) { dismiss ->
+        val afterDismiss: (() -> Unit) -> Unit = { action -> queueAction(action, dismiss) }
+        val openDestination: (NavDestination) -> Unit = { destination ->
+            afterDismiss { navigateTo(destination) }
+        }
+        BrowserMenuMainContent(
+            showDefaultPrompt = !showPageActions && !defaultBrowser.isDefault && !defaultPromptDismissed,
+            extensionCount = extensions.size,
+            onNavigate = openDestination,
+            onSetDefault = { afterDismiss { defaultLauncher.launch(defaultBrowser.requestIntent()) } },
+            onDismissDefault = { defaultPromptDismissed = true },
+            showPageActions = showPageActions,
+            pageActions = { if (showPageActions) PageActions(viewModel, afterDismiss) },
+            account = {
+                BrowserMenuSyncCard(
+                    onClick = { openDestination(NavDestination.FirefoxSync) },
+                )
             },
-            navigation = if (showPageActions) {
-                { dismiss -> BrowserNavigation(viewModel) { action -> queueAction(action, dismiss) } }
-            } else null,
-        ) { dismiss ->
-            val afterDismiss: (() -> Unit) -> Unit = { action -> queueAction(action, dismiss) }
-            val openDestination: (NavDestination) -> Unit = { destination ->
-                afterDismiss { navigateTo(destination) }
-            }
-            BrowserMenuMainContent(
-                showDefaultPrompt = !showPageActions && !defaultBrowser.isDefault && !defaultPromptDismissed,
-                extensionCount = extensions.size,
-                onNavigate = openDestination,
-                onSetDefault = { afterDismiss { defaultLauncher.launch(defaultBrowser.requestIntent()) } },
-                onDismissDefault = { defaultPromptDismissed = true },
-                showPageActions = showPageActions,
-                pageActions = { if (showPageActions) PageActions(viewModel, afterDismiss) },
-                moreOptions = {
-                    BrowserMenuMoreOptions(expanded = showMoreOptions, onExpandedChange = { showMoreOptions = it }) {
-                        BrowserPageShortcuts(
-                            showPageActions = showPageActions,
-                            viewModel = viewModel,
-                            applicationViewModel = applicationViewModel,
-                            afterDismiss = afterDismiss,
-                            onTranslateClick = { afterDismiss { showTranslationSheet = true } },
-                        )
-                        BrowserMenuRow(
-                            text = stringResource(R.string.pwa_manage_title),
-                            icon = R.drawable.icons_add_screen,
-                            onClick = { openDestination(NavDestination.WebApps) },
-                        )
-                    }
-                },
-            )
-            if (showQuitApp) {
-                BrowserMenuGroup {
+            moreOptions = {
+                BrowserMenuMoreOptions(expanded = showMoreOptions, onExpandedChange = { showMoreOptions = it }) {
+                    BrowserPageShortcuts(
+                        showPageActions = showPageActions,
+                        viewModel = viewModel,
+                        applicationViewModel = applicationViewModel,
+                        afterDismiss = afterDismiss,
+                        onTranslateClick = { afterDismiss { showTranslationSheet = true } },
+                    )
                     BrowserMenuRow(
-                        text = stringResource(R.string.menu_quit_app),
-                        icon = R.drawable.icons_close,
-                        onClick = { afterDismiss { applicationViewModel.quit { context.activity?.quit() } } },
+                        text = stringResource(R.string.pwa_manage_title),
+                        icon = R.drawable.icons_add_screen,
+                        onClick = { openDestination(NavDestination.WebApps) },
                     )
                 }
-            }
-            BackHandler(enabled = showMoreOptions) { showMoreOptions = false }
-        }
-    }
-
-    if (showTranslationSheet) {
-        val translating = stringResource(R.string.browser_translating_page)
-        val translationUnavailable = stringResource(R.string.browser_translation_unavailable)
-        val translationState by viewModel.translationSheetState.collectAsStateWithLifecycle()
-
-        TranslationSheet(
-            state = translationState,
-            onDismissRequest = { showTranslationSheet = false },
-            onOpenSettings = {
-                showTranslationSheet = false
-                navigateTo(NavDestination.TranslationSettings)
             },
-            onUpdateOfferTranslation = viewModel::updateTranslationOffer,
-            onUpdateAlwaysTranslateSource = viewModel::updateAlwaysTranslateSource,
-            onUpdateNeverTranslateSource = viewModel::updateNeverTranslateSource,
-            onUpdateNeverTranslateSite = viewModel::updateNeverTranslateSite,
-            onTranslate = { fromLanguage, toLanguage ->
-                if (viewModel.translateCurrentPage(fromLanguage, toLanguage)) {
-                    applicationViewModel.showSnackbar(translating)
-                    showTranslationSheet = false
-                } else {
-                    applicationViewModel.showSnackbar(translationUnavailable)
-                }
-            }
         )
+        if (showQuitApp) {
+            BrowserMenuGroup {
+                BrowserMenuRow(
+                    text = stringResource(R.string.menu_quit_app),
+                    icon = R.drawable.icons_close,
+                    onClick = { afterDismiss { applicationViewModel.quit { context.activity?.quit() } } },
+                )
+            }
+        }
+        BackHandler(enabled = expanded && showMoreOptions) { showMoreOptions = false }
     }
+
+    val translating = stringResource(R.string.browser_translating_page)
+    val translationUnavailable = stringResource(R.string.browser_translation_unavailable)
+    val translationState by viewModel.translationSheetState.collectAsStateWithLifecycle()
+
+    TranslationSheet(
+        show = showTranslationSheet,
+        state = translationState,
+        onDismissRequest = { showTranslationSheet = false },
+        onOpenSettings = {
+            showTranslationSheet = false
+            navigateTo(NavDestination.TranslationSettings)
+        },
+        onUpdateOfferTranslation = viewModel::updateTranslationOffer,
+        onUpdateAlwaysTranslateSource = viewModel::updateAlwaysTranslateSource,
+        onUpdateNeverTranslateSource = viewModel::updateNeverTranslateSource,
+        onUpdateNeverTranslateSite = viewModel::updateNeverTranslateSite,
+        onTranslate = { fromLanguage, toLanguage ->
+            if (viewModel.translateCurrentPage(fromLanguage, toLanguage)) {
+                applicationViewModel.showSnackbar(translating)
+                showTranslationSheet = false
+            } else {
+                applicationViewModel.showSnackbar(translationUnavailable)
+            }
+        },
+    )
 }
 
 @Composable
@@ -177,20 +200,28 @@ internal fun BrowserMenuMoreOptions(
         icon = R.drawable.icons_more_vertical,
         onClick = { onExpandedChange(!expanded) },
         trailing = {
-            Icon(painterResource(R.drawable.icons_chevron_down_small), contentDescription = null,
-                modifier = Modifier.size(24.dp).rotate(rotation), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                painterResource(R.drawable.icons_chevron_down_small),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(rotation),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
         },
-        modifier = Modifier.testTag("browser_menu_more").semantics {
-            if (expanded) collapse { onExpandedChange(false); true }
-            else expand { onExpandedChange(true); true }
-        },
+        modifier = Modifier
+            .testTag("browser_menu_more")
+            .semantics {
+                if (expanded) collapse { onExpandedChange(false); true }
+                else expand { onExpandedChange(true); true }
+            },
     )
     AnimatedVisibility(
         visible = expanded,
         enter = if (reduceMotion) EnterTransition.None else expandVertically(tween(MidoriMotion.SurfaceDurationMillis)),
         exit = if (reduceMotion) ExitTransition.None else shrinkVertically(tween(MidoriMotion.ExitDurationMillis)),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp), content = content)
     }
 }
 
@@ -282,20 +313,35 @@ private fun BrowserNavigation(viewModel: BrowserScreenViewModel, afterDismiss: (
     val loadingProgress by viewModel.toolbarState.loadingProgress.collectAsStateWithLifecycle()
     val url by viewModel.currentUrl.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val loading = loadingProgress != 1f
-    Box(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
+    val loading = loadingProgress != 1f && loadingProgress > 0f
+    Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
         BrowserMenuGroup {
             BrowserMenuActionGrid { range ->
                 range.forEach { index ->
                     when (index) {
-                        0 -> BrowserMenuAction(stringResource(R.string.shortcut_back), R.drawable.icons_arrow_backward,
-                            "browser_menu_back", canGoBack) { afterDismiss { viewModel.goBack() } }
-                        1 -> BrowserMenuAction(stringResource(R.string.menu_forward), R.drawable.icons_arrow_forward,
-                            "browser_menu_forward", canGoForward) { afterDismiss { viewModel.goForward() } }
-                        2 -> BrowserMenuAction(stringResource(R.string.share), R.drawable.icons_share,
-                            "browser_menu_share", !url.isNullOrBlank()) { afterDismiss { url?.let { context.share(it) } } }
-                        3 -> BrowserMenuAction(stringResource(if (loading) R.string.menu_stop else R.string.menu_refresh),
-                            if (loading) R.drawable.icons_close else R.drawable.icons_reload, "browser_menu_reload") {
+                        0 -> BrowserMenuAction(
+                            stringResource(R.string.shortcut_back),
+                            R.drawable.icons_arrow_backward,
+                            "browser_menu_back",
+                            canGoBack,
+                        ) { afterDismiss { viewModel.goBack() } }
+                        1 -> BrowserMenuAction(
+                            stringResource(R.string.menu_forward),
+                            R.drawable.icons_arrow_forward,
+                            "browser_menu_forward",
+                            canGoForward,
+                        ) { afterDismiss { viewModel.goForward() } }
+                        2 -> BrowserMenuAction(
+                            stringResource(R.string.share),
+                            R.drawable.icons_share,
+                            "browser_menu_share",
+                            !url.isNullOrBlank(),
+                        ) { afterDismiss { url?.let { context.share(it) } } }
+                        3 -> BrowserMenuAction(
+                            stringResource(if (loading) R.string.menu_stop else R.string.menu_refresh),
+                            if (loading) R.drawable.icons_close else R.drawable.icons_reload,
+                            "browser_menu_reload",
+                        ) {
                             afterDismiss { if (loading) viewModel.stopLoading() else viewModel.reloadUrl() }
                         }
                     }
@@ -308,7 +354,7 @@ private fun BrowserNavigation(viewModel: BrowserScreenViewModel, afterDismiss: (
 @Composable
 private fun TranslateAction(
     viewModel: BrowserScreenViewModel,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     val canTranslate by viewModel.canTranslateCurrentPage.collectAsStateWithLifecycle()
 
@@ -316,7 +362,7 @@ private fun TranslateAction(
         text = stringResource(R.string.browser_translate_page),
         icon = R.drawable.icons_internet,
         enabled = canTranslate,
-        onClick = onClick
+        onClick = onClick,
     )
 }
 
@@ -343,7 +389,7 @@ private fun PageActions(viewModel: BrowserScreenViewModel, afterDismiss: (() -> 
         icon = R.drawable.icons_laptop,
         modifier = Modifier.testTag("browser_menu_desktop"),
         checked = desktopSite,
-        trailing = { Switch(checked = desktopSite, onCheckedChange = null) },
+        trailing = { MiuixSwitch(checked = desktopSite, onCheckedChange = null) },
         onClick = { viewModel.requestDesktopSite(!desktopSite) },
     )
 }

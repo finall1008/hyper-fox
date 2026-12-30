@@ -1,29 +1,37 @@
 package org.midorinext.android.ui.browser.toolbar
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.teak.common.material.LocalTeakBackdrop
+import mozilla.components.concept.engine.EngineView
 import org.midorinext.android.preferences.app.ToolbarPosition
 import org.midorinext.android.ui.animation.reduceMotionRequested
-import mozilla.components.concept.engine.EngineView
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import kotlin.math.roundToInt
 
 @Composable
 fun HideOnScrollToolbar(
@@ -34,10 +42,11 @@ fun HideOnScrollToolbar(
     isFullScreen: Boolean = false,
     toolbarHeight: Dp = ToolbarHeight,
     lock: () -> Boolean = { false },
+    contentBackdrop: LayerBackdrop? = null,
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit = {},
 ) {
     val toolbarPosition by toolbarState.toolbarPosition.collectAsStateWithLifecycle()
-
     val shouldHideOnScroll by toolbarState.shouldHideOnScroll.collectAsStateWithLifecycle()
 
     val nestedScrollConnection = rememberThresholdNestedScrollConnection(
@@ -48,8 +57,8 @@ fun HideOnScrollToolbar(
                 toolbarState.updateVisibility(sign == 1f)
             }
         },
-        scrollThreshold = 5, // if (position == HideOnScrollPosition.Top) 5 else 1,
-        consecutiveThreshold = 4 // if (position == HideOnScrollPosition.Top) 4 else 1
+        scrollThreshold = 5,
+        consecutiveThreshold = 4,
     )
 
     val contentModifier = if (!isFullScreen && !lock() && shouldHideOnScroll) {
@@ -59,14 +68,16 @@ fun HideOnScrollToolbar(
                 nestedScrollConnection.resetGesture()
             }
         }
-    } else Modifier
+    } else {
+        Modifier
+    }
 
     val dynamicToolbar = !isFullScreen && shouldHideOnScroll && !lock()
     val visible = !dynamicToolbar || toolbarState.visible || toolbarState.hasFocus
     val reduceMotion = reduceMotionRequested()
     val visibleFraction by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 120),
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 160),
         label = "scrollToolbarVisibility",
     )
     val atBottom = toolbarPosition == ToolbarPosition.BOTTOM
@@ -81,51 +92,51 @@ fun HideOnScrollToolbar(
         }
     }
     SideEffect {
-        engineView?.setVerticalClipping(if (dynamicToolbar) (-dynamicHeight * (1f - visibleFraction)).roundToInt() else 0)
-    }
-
-    // Translate a stable surface and let Gecko adjust its viewport without synchronous buffer resizes.
-    val viewportModifier = if (isFullScreen) {
-        Modifier.fillMaxSize()
-    } else if (dynamicToolbar) {
-        Modifier.fillMaxSize().graphicsLayer {
-            translationY = if (atBottom) 0f else toolbarHeightPx * visibleFraction
-        }
-    } else {
-        Modifier.fillMaxSize().padding(
-            top = if (atBottom) 0.dp else toolbarHeight,
-            bottom = if (atBottom) toolbarHeight else 0.dp,
+        engineView?.setVerticalClipping(
+            if (dynamicToolbar) (-dynamicHeight * (1f - visibleFraction)).roundToInt() else 0,
         )
     }
 
+    // Floating overlay mode: web content extends full-bleed behind the liquid-glass capsule
+    // without hard bottom/top clipping so the backdrop refraction samples live web pixels.
+    val viewportModifier = Modifier.fillMaxSize()
+
     Box(modifier = modifier.clipToBounds()) {
-        content(viewportModifier.then(contentModifier))
-        if (!isFullScreen) {
-            if (toolbarState.hasFocus) {
-                toolbar(Modifier.fillMaxSize().zIndex(2f))
-            } else if (dynamicToolbar) {
-                DrawAnimatedToolbar(
-                    visibleFraction = visibleFraction,
-                    toolbarPosition = toolbarPosition,
-                    toolbar = toolbar,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(
-                            if (toolbarPosition == ToolbarPosition.BOTTOM) {
-                                Alignment.BottomCenter
-                            } else {
-                                Alignment.TopCenter
-                            }
-                        )
-                        .zIndex(2f),
-                )
-            } else {
-                toolbar(
-                    Modifier.fillMaxWidth()
-                        .align(if (atBottom) Alignment.BottomCenter else Alignment.TopCenter)
-                        .zIndex(2f)
-                )
+        // Recorded backdrop layer contains ONLY web/home content — never glass bars.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (contentBackdrop != null) Modifier.layerBackdrop(contentBackdrop) else Modifier),
+        ) {
+            content(viewportModifier.then(contentModifier))
+        }
+
+        // Floating liquid-glass chrome and overlays live strictly outside layerBackdrop.
+        val resolvedBackdrop = contentBackdrop ?: LocalTeakBackdrop.current
+        CompositionLocalProvider(LocalTeakBackdrop provides resolvedBackdrop) {
+            if (!isFullScreen) {
+                if (toolbarState.hasFocus) {
+                    toolbar(Modifier.fillMaxSize().zIndex(3f))
+                } else if (dynamicToolbar) {
+                    DrawAnimatedToolbar(
+                        visibleFraction = visibleFraction,
+                        toolbarPosition = toolbarPosition,
+                        toolbar = toolbar,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(if (atBottom) Alignment.BottomCenter else Alignment.TopCenter)
+                            .zIndex(2f),
+                    )
+                } else {
+                    toolbar(
+                        Modifier
+                            .fillMaxWidth()
+                            .align(if (atBottom) Alignment.BottomCenter else Alignment.TopCenter)
+                            .zIndex(2f),
+                    )
+                }
             }
+            overlay()
         }
     }
 }
@@ -140,12 +151,12 @@ private fun DrawAnimatedToolbar(
     val direction = if (toolbarPosition == ToolbarPosition.BOTTOM) 1f else -1f
 
     // A fully hidden composable still participates in hit testing even with alpha = 0.
-    if (visibleFraction > 0f) {
+    if (visibleFraction > 0.01f) {
         toolbar(
             modifier.graphicsLayer {
                 translationY = direction * size.height * (1f - visibleFraction)
                 alpha = visibleFraction
-            }
+            },
         )
     }
 }

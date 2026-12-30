@@ -48,6 +48,7 @@ import org.midorinext.android.ui.preferences.SavedPasswordsScreen
 import org.midorinext.android.ui.preferences.PrivacyScreen
 import org.midorinext.android.ui.preferences.AdBlockSettingsScreen
 import org.midorinext.android.ui.preferences.AdBlockSitesScreen
+import org.midorinext.android.ui.sync.FirefoxSyncScreen
 import org.midorinext.android.ui.tabs.TabsScreen
 import org.midorinext.android.ui.theme.LocalMidoriTheme
 import org.midorinext.android.ui.theme.MidoriBrowserTheme
@@ -157,6 +158,9 @@ fun MidoriNavHost(
                 appViewModel = appViewModel,
                 isCurrentDestination = currentDestination?.destination?.route == NavDestination.Tabs.match,
                 onPrivacyChanged = onTabsPrivacyChanged,
+                onOpenSync = {
+                    navController.navigateSingleTopTo(NavDestination.FirefoxSync.route())
+                },
                 onClose = {
                     if (!navController.popBackStack()) {
                         navController.navigateSingleTopTo(NavDestination.Browser.route())
@@ -233,6 +237,11 @@ fun MidoriNavHost(
         composable(NavDestination.Privacy.match) {
             PrivacyScreen(
                 onClose = onBrowse,
+            )
+        }
+        composable(NavDestination.FirefoxSync.match) {
+            FirefoxSyncScreen(
+                onBack = { navController.popBackStack() },
             )
         }
         composable(NavDestination.AdBlockSettings.match) {

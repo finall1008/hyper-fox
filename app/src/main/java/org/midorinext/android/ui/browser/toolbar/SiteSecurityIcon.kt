@@ -1,144 +1,133 @@
 package org.midorinext.android.ui.browser.toolbar
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import com.aritxonly.teak.common.modal.MiuixBottomSheet
+import com.aritxonly.teak.common.modal.SheetHeight
 import org.midorinext.android.R
 import org.midorinext.android.ui.widgets.UrlIcon
-import org.midorinext.android.ui.animation.reduceMotionRequested
-import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SiteSecurityIcon(toolbarState: BrowserToolbarState) {
     val siteSecurity by toolbarState.siteSecurity.collectAsStateWithLifecycle()
-    val reduceMotion = reduceMotionRequested()
+    val colors = MiuixTheme.colorScheme
 
     siteSecurity?.let { securityInfo ->
-        Box {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable { toolbarState.updateShowSiteSecurity(true) },
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
-                painter = painterResource(id = if (securityInfo.isSecure) R.drawable.icons_lock else R.drawable.icons_lock_off),
+                painter = painterResource(
+                    id = if (securityInfo.isSecure) R.drawable.icons_lock else R.drawable.icons_lock_off,
+                ),
                 contentDescription = "security icon",
                 tint = if (securityInfo.isSecure) LocalContentColor.current else MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .clickable { toolbarState.updateShowSiteSecurity(true) }
-                    .padding(horizontal = 8.dp)
-                    .size(16.dp)
+                modifier = Modifier.size(16.dp),
             )
+        }
 
-            if (toolbarState.showSiteSecurity) {
-                val panelProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
-                val coroutineScope = rememberCoroutineScope()
-                var dismissing by remember { mutableStateOf(false) }
-                val animationSpec = if (reduceMotion) snap<Float>() else tween(durationMillis = 220)
-                val dismiss = {
-                    if (!dismissing) {
-                        dismissing = true
-                        coroutineScope.launch {
-                            panelProgress.animateTo(0f, animationSpec)
-                            toolbarState.updateShowSiteSecurity(false)
-                        }
-                    }
-                }
-                LaunchedEffect(Unit) {
-                    panelProgress.animateTo(1f, animationSpec)
-                }
-                Dialog(
-                    properties = DialogProperties(usePlatformDefaultWidth = false),
-                    onDismissRequest = dismiss,
+        MiuixBottomSheet(
+            show = toolbarState.showSiteSecurity,
+            title = securityInfo.host.ifEmpty { toolbarState.text.text },
+            onDismissRequest = { toolbarState.updateShowSiteSecurity(false) },
+            sheetHeight = SheetHeight.MEDIUM,
+            contentFadeHeight = 8.dp,
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(padding)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(TeakContinuousCornerShape(22.dp))
+                        .background(colors.surfaceContainer)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { dismiss() }
+                            .size(40.dp)
+                            .clip(TeakContinuousCornerShape(12.dp))
+                            .background(
+                                if (securityInfo.isSecure) colors.primary.copy(alpha = 0.12f)
+                                else MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-                                .graphicsLayer {
-                                    translationY = -size.height * (1f - panelProgress.value)
-                                    alpha = panelProgress.value
-                                }
-                                .background(MaterialTheme.colorScheme.background)
-                                .padding(16.dp)
+                        Icon(
+                            painter = painterResource(
+                                id = if (securityInfo.isSecure) R.drawable.icons_lock else R.drawable.icons_lock_off,
+                            ),
+                            tint = if (securityInfo.isSecure) colors.primary else MaterialTheme.colorScheme.error,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                id = if (securityInfo.isSecure) R.string.browser_site_secure else R.string.browser_site_insecure,
+                            ),
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            ) {
-                                UrlIcon(
-                                    browserIcons = toolbarState.browserIcons,
-                                    url = toolbarState.currentUrl.value ?: "",
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                )
-                                Text(
-                                    text = securityInfo.host.ifEmpty { toolbarState.text.text },
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                val icon = if (securityInfo.isSecure) R.drawable.icons_lock else R.drawable.icons_lock_off
-                                val iconColor = if (securityInfo.isSecure) LocalContentColor.current else MaterialTheme.colorScheme.error
-                                val text = if (securityInfo.isSecure) R.string.browser_site_secure else R.string.browser_site_insecure
-                                Icon(
-                                    painter = painterResource(id = icon),
-                                    tint = iconColor,
-                                    contentDescription = "lock",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = stringResource(id = text),
-                                    fontSize = 16.sp,
-                                    lineHeight = 20.sp
-                                )
-                            }
+                            UrlIcon(
+                                browserIcons = toolbarState.browserIcons,
+                                url = toolbarState.currentUrl.value ?: "",
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape),
+                            )
+                            Text(
+                                text = securityInfo.host.ifEmpty { toolbarState.text.text },
+                                fontSize = 13.sp,
+                                color = colors.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }

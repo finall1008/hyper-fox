@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand & About -->
+    <string name="hyperfox_app_name">HyperFox</string>
+    <string name="hyperfox_version_detail">Version %1$s (Build %2$s) · GeckoView %3$s</string>
+    <string name="hyperfox_ui_engine_label">UI Framework</string>
+    <string name="hyperfox_ui_engine_value">HyperOS 4 · TeakUI / Miuix</string>
+
+    <!-- Customize: Liquid Glass -->
+    <string name="hyperfox_liquid_glass_title">Liquid glass material</string>
+    <string name="hyperfox_liquid_glass_summary">Real-time blur and edge refraction on floating bars and menus</string>
+
+    <!-- Firefox Account & Sync -->
+    <string name="hyperfox_sync_title">Firefox Account &amp; Sync</string>
+    <string name="hyperfox_sync_page_title">Firefox Sync</string>
+    <string name="hyperfox_sync_signed_out_summary">Sign in to sync bookmarks, history, tabs, and passwords</string>
+    <string name="hyperfox_sync_syncing">Syncing…</string>
+    <string name="hyperfox_sync_reauth_needed">Sign-in expired, tap to reconnect</string>
+    <string name="hyperfox_sync_hero_title">Sync with Firefox</string>
+    <string name="hyperfox_sync_hero_desc">End-to-end encrypted sync for bookmarks, history, open tabs, passwords, and autofill across Firefox on desktop and mobile.</string>
+    <string name="hyperfox_sync_sign_in_web">Sign in to Firefox Account</string>
+    <string name="hyperfox_sync_pair_qr">Pair with QR code</string>
+    <string name="hyperfox_sync_custom_server_title">Custom sync server</string>
+    <string name="hyperfox_sync_custom_server_summary">Optional self-hosted FxA / Tokenserver URL</string>
+    <string name="hyperfox_sync_custom_server_hint">https://accounts.firefox.com</string>
+    <string name="hyperfox_sync_custom_server_save">Save server</string>
+    <string name="hyperfox_sync_custom_server_reset">Use Mozilla default</string>
+    <string name="hyperfox_sync_account_section">Account</string>
+    <string name="hyperfox_sync_default_name">Firefox User</string>
+    <string name="hyperfox_sync_device_name">Device name</string>
+    <string name="hyperfox_sync_device_name_edit_title">Rename this device</string>
+    <string name="hyperfox_sync_device_name_hint">Device name</string>
+    <string name="hyperfox_sync_last_synced">Last synced</string>
+    <string name="hyperfox_sync_never_synced">Never synced</string>
+    <string name="hyperfox_sync_now">Sync now</string>
+    <string name="hyperfox_sync_engines_section">Sync data</string>
+    <string name="hyperfox_sync_engine_bookmarks">Bookmarks</string>
+    <string name="hyperfox_sync_engine_history">History</string>
+    <string name="hyperfox_sync_engine_tabs">Open tabs</string>
+    <string name="hyperfox_sync_engine_passwords">Passwords</string>
+    <string name="hyperfox_sync_engine_autofill">Addresses &amp; cards</string>
+    <string name="hyperfox_sync_devices_section">Connected devices</string>
+    <string name="hyperfox_sync_devices_empty">No other synced devices found yet</string>
+    <string name="hyperfox_sync_device_tabs_count">%1$d tabs</string>
+    <string name="hyperfox_sync_device_type_desktop">Desktop</string>
+    <string name="hyperfox_sync_device_type_mobile">Mobile</string>
+    <string name="hyperfox_sync_device_type_tablet">Tablet</string>
+    <string name="hyperfox_sync_refresh_tabs">Refresh synced tabs</string>
+    <string name="hyperfox_sync_sign_out">Sign out</string>
+    <string name="hyperfox_sync_sign_out_title">Sign out of Firefox Sync?</string>
+    <string name="hyperfox_sync_sign_out_message">Syncing will stop on this device. Your local browsing data will stay on this device.</string>
+    <string name="hyperfox_sync_reauth_banner">Your Firefox Account session expired. Sign in again to resume syncing.</string>
+    <string name="hyperfox_sync_reauth_action">Sign in again</string>
+
+    <!-- Password Manager Mode -->
+    <string name="hyperfox_pwd_mode_section">Password manager</string>
+    <string name="hyperfox_pwd_mode_recommended_badge">Recommended</string>
+    <string name="hyperfox_pwd_mode_system_title">Android system password manager</string>
+    <string name="hyperfox_pwd_mode_system_desc">Delegates passwords and passkeys to your system autofill provider (supports HyperPass, KeePass, Bitwarden, etc.).</string>
+    <string name="hyperfox_pwd_mode_builtin_title">Built-in Firefox synced passwords</string>
+    <string name="hyperfox_pwd_mode_builtin_desc">Store and autofill logins inside HyperFox and sync them through your Firefox Account.</string>
+    <string name="hyperfox_pwd_mode_system_summary">System manager (HyperPass / Passkeys)</string>
+    <string name="hyperfox_pwd_mode_builtin_summary">Built-in Firefox sync</string>
+    <string name="hyperfox_pwd_system_settings_section">System autofill &amp; passkeys</string>
+    <string name="hyperfox_pwd_open_autofill_settings">Android autofill &amp; credential settings</string>
+    <string name="hyperfox_pwd_open_autofill_settings_desc">Choose HyperPass or another system password and passkey provider</string>
+    <string name="hyperfox_pwd_system_vault_hint">System password manager mode is active. Websites use Android Credential Manager and Autofill directly.</string>
+
+    <!-- Extensions -->
+    <string name="hyperfox_ext_search_placeholder">Search all Firefox add-ons (AMO)…</string>
+    <string name="hyperfox_ext_include_desktop">Include all Firefox extensions</string>
+    <string name="hyperfox_ext_include_desktop_desc">Also search desktop add-ons from AMO alongside Android extensions</string>
+    <string name="hyperfox_ext_install_local_xpi">Install local .xpi</string>
+    <string name="hyperfox_ext_search_results">Search results</string>
+    <string name="hyperfox_ext_searching">Searching addons.mozilla.org…</string>
+    <string name="hyperfox_ext_search_error">Search failed: %1$s</string>
+    <string name="hyperfox_ext_installing_local">Installing local extension…</string>
+    <string name="hyperfox_ext_install_success">Extension installed</string>
+    <string name="hyperfox_ext_ratings_label">Rating</string>
+    <string name="hyperfox_ext_version_label">Version</string>
+
+    <!-- Bookmarks / History / Downloads / Permissions / Common -->
+    <string name="hyperfox_bookmarks_root_subtitle">Synced Firefox bookmark folders</string>
+    <string name="hyperfox_bookmarks_new_folder">New folder</string>
+    <string name="hyperfox_bookmarks_sort">Sort bookmarks</string>
+    <string name="hyperfox_history_clear_all">Clear history</string>
+    <string name="hyperfox_history_subtitle">Recently visited websites</string>
+    <string name="hyperfox_downloads_subtitle_count">%1$d files</string>
+    <string name="hyperfox_downloads_subtitle_empty">Manage downloaded files</string>
+    <string name="hyperfox_permissions_revoke_all">Revoke all site permissions</string>
+    <string name="hyperfox_permissions_empty">No site permissions saved yet</string>
+    <string name="hyperfox_permission_allow">Allow</string>
+    <string name="hyperfox_permission_block">Block</string>
+    <string name="hyperfox_permission_ask">Ask</string>
+    <string name="hyperfox_permission_microphone">Microphone</string>
+    <string name="hyperfox_permission_bluetooth">Bluetooth</string>
+    <string name="hyperfox_permission_camera">Camera</string>
+    <string name="hyperfox_permission_local_storage">Local storage</string>
+    <string name="hyperfox_permission_notification">Notifications</string>
+    <string name="hyperfox_permission_location">Location</string>
+    <string name="hyperfox_permission_autoplay_audible">Autoplay (sound)</string>
+    <string name="hyperfox_permission_autoplay_inaudible">Autoplay (muted)</string>
+    <string name="hyperfox_permission_drm">DRM / Protected media</string>
+    <string name="hyperfox_permission_storage_access">Cross-site storage</string>
+    <string name="hyperfox_permission_local_device">Local devices</string>
+    <string name="hyperfox_permission_local_network">Local network</string>
+    <string name="hyperfox_more_options">More options</string>
+    <string name="hyperfox_clear_search">Clear</string>
+    <string name="hyperfox_done">Done</string>
+</resources>

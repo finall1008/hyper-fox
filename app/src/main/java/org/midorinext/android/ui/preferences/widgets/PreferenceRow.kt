@@ -2,20 +2,44 @@ package org.midorinext.android.ui.preferences.widgets
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val LeadingBadgeShape = TeakContinuousCornerShape(10.dp)
+
+@Composable
+internal fun PreferenceLeadingBadge(
+    @DrawableRes iconRes: Int,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(LeadingBadgeShape)
+            .background(colors.primary.copy(alpha = 0.12f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
 
 @Composable
 fun PreferenceRow(
@@ -23,49 +47,31 @@ fun PreferenceRow(
     modifier: Modifier = Modifier,
     description: String? = null,
     enabled: Boolean = true,
-    leading: @Composable () -> Unit = {},
-    trailing: @Composable () -> Unit = {},
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
     @DrawableRes leadingIcon: Int? = null,
     onClicked: (() -> Unit)? = null,
 ) {
-    val interaction = onClicked?.let { Modifier.clickable(enabled = enabled, onClick = it) } ?: Modifier
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .then(interaction)
-            .minimumInteractiveComponentSize()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = if (description != null) 12.dp else 2.dp)
-    ) {
-        if (leadingIcon != null) {
-            Icon(
-                painter = painterResource(leadingIcon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        leading()
-        Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(label),
-                fontSize = 16.sp,
-                lineHeight = 20.sp
-            )
-            AnimatedVisibility(visible = (description != null)) {
-                description?.let {
-                    Text(
-                        text = description,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+    val startSlot: (@Composable () -> Unit)? = when {
+        leadingIcon != null && leading != null -> {
+            {
+                PreferenceLeadingBadge(leadingIcon)
+                leading()
             }
         }
-        trailing()
+        leadingIcon != null -> {
+            { PreferenceLeadingBadge(leadingIcon) }
+        }
+        leading != null -> leading
+        else -> null
     }
-
+    BasicComponent(
+        title = stringResource(label),
+        summary = description?.takeIf { it.isNotBlank() },
+        enabled = enabled,
+        startAction = startSlot,
+        endActions = { trailing?.invoke() },
+        onClick = onClicked,
+        modifier = modifier,
+    )
 }

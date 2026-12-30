@@ -7,6 +7,7 @@ import org.midorinext.android.preferences.app.TabsViewOption
 enum class TabsPage(val isPrivate: Boolean) {
     NORMAL(isPrivate = false),
     PRIVATE(isPrivate = true),
+    SYNCED(isPrivate = false),
 }
 
 sealed interface TabsMode {
@@ -121,6 +122,7 @@ val TabsUiStateSaver = listSaver<TabsUiState, String>(
  * card avoids re-running matching logic while thumbnails or unrelated browser state is updated.
  */
 fun SmartTabsState.forPageAndQuery(page: TabsPage, rawQuery: String): SmartTabsState {
+    if (page == TabsPage.SYNCED) return SmartTabsState()
     val query = rawQuery.trim()
     val pageTabs: (TabSessionState) -> Boolean = { tab ->
         tab.content.private == page.isPrivate

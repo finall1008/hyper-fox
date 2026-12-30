@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,11 +29,10 @@ import org.midorinext.android.ui.sync.FirefoxSyncActions
 import org.midorinext.android.ui.sync.LocalFirefoxSyncActions
 import org.midorinext.android.ui.sync.LocalFirefoxSyncUiState
 import kotlinx.coroutines.flow.StateFlow
-import org.midorinext.android.ui.theme.MidoriBrowserTheme
+import org.midorinext.android.ui.theme.HyperFoxTheme
 import org.midorinext.android.ui.theme.darkColorScheme
 import org.midorinext.android.ui.theme.lightColorScheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -127,8 +127,6 @@ fun MidoriBrowserApp(
     }
     val currentDestination by navController.currentBackStackEntryAsState()
     val trayIsVisible = currentDestination?.destination?.route == NavDestination.Tabs.match
-    val isFullScreen = browserUiState?.isFullScreen == true &&
-        currentDestination?.destination?.route == NavDestination.Browser.match
     var trayPrivacy by remember(currentDestination?.id) { mutableStateOf<Boolean?>(null) }
     val isPrivate = browserUiState?.isPrivate == true
     val appearance = preferences.appearance
@@ -158,10 +156,10 @@ fun MidoriBrowserApp(
         }
     } }
 
-    MidoriBrowserTheme(
+    HyperFoxTheme(
         darkTheme = darkTheme,
         privacy = if (trayIsVisible) trayPrivacy ?: isPrivate else isPrivate,
-        updateSystemBars = !showOnboarding && !trayIsVisible,
+        updateSystemBars = true,
     ) {
         if (showOnboarding) {
             val searchEngine = SearchEngines.resolve(preferences.searchEngine)
@@ -184,13 +182,15 @@ fun MidoriBrowserApp(
             ) {
                 Scaffold(
                     modifier = Modifier.imePadding(),
-                    contentWindowInsets = if (isFullScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     snackbarHost = {
                         SnackbarHost(
                             hostState = applicationViewModel.snackbarHostState,
-                            modifier = Modifier.offset(
-                                y = if (resolvedToolbarPosition == ToolbarPosition.BOTTOM) (-64).dp else 0.dp
-                            )
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .offset(
+                                    y = if (resolvedToolbarPosition == ToolbarPosition.BOTTOM) (-78).dp else (-16).dp
+                                )
                         )
                     },
                 ) { scaffoldPadding ->

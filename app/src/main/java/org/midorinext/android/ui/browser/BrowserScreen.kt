@@ -1,66 +1,133 @@
 package org.midorinext.android.ui.browser
 
 import androidx.activity.compose.BackHandler
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import com.aritxonly.teak.common.material.TeakGlassIconButton
+import com.aritxonly.teak.common.material.TeakGlassSurface
+import com.aritxonly.teak.common.material.teakGlassControlShadow
+import com.aritxonly.teak.common.modal.AlertDialog as TeakAlertDialog
+import com.aritxonly.teak.common.modal.MiuixBottomSheet
+import com.aritxonly.teak.common.modal.RegisterAdvancedMaterialModalBackdrop
+import com.aritxonly.teak.common.modal.SheetHeight
+import com.aritxonly.teak.common.modal.TeakAnchoredGlassMenu
+import com.aritxonly.teak.common.modal.TextButton as TeakTextButton
+import com.kyant.shapes.Capsule
+import mozilla.components.concept.engine.EngineView
+import mozilla.components.support.ktx.android.content.share
+import mozilla.components.ui.icons.R as iconsR
+import org.midorinext.android.MidoriApplication
 import org.midorinext.android.R
-import org.midorinext.android.preferences.app.ToolbarShortcut
 import org.midorinext.android.adblock.AdBlockerAction
 import org.midorinext.android.adblock.BlockingLevel
-import org.midorinext.android.ui.preferences.BlockingLevelRow
-import org.midorinext.android.ext.*
-import org.midorinext.android.MidoriApplication
+import org.midorinext.android.ext.activity
+import org.midorinext.android.ext.getMidoriSERPCategory
+import org.midorinext.android.ext.isMidoriUrl
+import org.midorinext.android.ext.toCleanHost
+import org.midorinext.android.newtab.BrowserSurface
+import org.midorinext.android.newtab.browserSurface
+import org.midorinext.android.preferences.app.ToolbarPosition
+import org.midorinext.android.preferences.app.ToolbarShortcut
 import org.midorinext.android.ui.MidoriApplicationViewModel
 import org.midorinext.android.ui.browser.home.HomePrivateBrowsing
 import org.midorinext.android.ui.browser.home.NativeHomeScreen
-import org.midorinext.android.newtab.BrowserSurface
-import org.midorinext.android.newtab.browserSurface
 import org.midorinext.android.ui.browser.menu.BrowserMenu
-import org.midorinext.android.ui.browser.mozaccompose.*
+import org.midorinext.android.ui.browser.mozaccompose.ComposeFeatureWrapper
+import org.midorinext.android.ui.browser.mozaccompose.ContextMenuGestureState
+import org.midorinext.android.ui.browser.mozaccompose.EngineView
+import org.midorinext.android.ui.browser.mozaccompose.EngineViewFeatures
+import org.midorinext.android.ui.browser.mozaccompose.FindInPageFeature
+import org.midorinext.android.ui.browser.mozaccompose.GlobalFeatures
+import org.midorinext.android.ui.browser.mozaccompose.LocalFindInPageHostedExternally
+import org.midorinext.android.ui.browser.mozaccompose.rememberReaderViewFeature
 import org.midorinext.android.ui.browser.pullToRefresh.PullToRefreshBox
-import org.midorinext.android.ui.browser.toolbar.*
+import org.midorinext.android.ui.browser.toolbar.HideOnScrollToolbar
+import org.midorinext.android.ui.browser.toolbar.Toolbar
+import org.midorinext.android.ui.browser.toolbar.displayToolbarHeight
+import org.midorinext.android.ui.browser.toolbar.useCompactTabStrip
 import org.midorinext.android.ui.nav.NavDestination
+import org.midorinext.android.ui.preferences.BlockingLevelRow
 import org.midorinext.android.ui.theme.LocalMidoriTheme
-import org.midorinext.android.ui.widgets.Dropdown
-import org.midorinext.android.ui.widgets.DropdownItem
 import org.midorinext.android.ui.widgets.TabCounter
-import mozilla.components.support.ktx.android.content.share
-import mozilla.components.concept.engine.EngineView
-import mozilla.components.ui.icons.R as iconsR
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class TabOpening {
     NONE, NORMAL, PRIVATE
 }
 
-private val ToolbarActionWidth = 48.dp
-private val ToolbarActionRippleRadius = 24.dp
+private val ToolbarActionWidth = 44.dp
+private val ToolbarActionRippleRadius = 22.dp
 
 @Composable
 fun BrowserScreen(
@@ -72,10 +139,10 @@ fun BrowserScreen(
 ) {
     val selectedTabSnapshot by viewModel.selectedTabSnapshot.collectAsStateWithLifecycle()
     val currentUrl = selectedTabSnapshot?.url
-    val tabCount by viewModel.tabCount.collectAsStateWithLifecycle()
     val isFullScreen by viewModel.isFullScreen.collectAsStateWithLifecycle()
     val restoreComplete by viewModel.restoreComplete.collectAsStateWithLifecycle()
     val appPrefs by viewModel.appPreferences.collectAsStateWithLifecycle()
+    val toolbarPosition by viewModel.toolbarState.toolbarPosition.collectAsStateWithLifecycle()
     val compactTabStrip = appPrefs.useCompactTabStrip
     val tabStripTabs = if (appPrefs.showTabStrip) {
         viewModel.tabStripTabs.collectAsStateWithLifecycle().value
@@ -113,12 +180,12 @@ fun BrowserScreen(
     var engineViewHolder: EngineView? by remember { mutableStateOf(null) }
     val contextMenuGestureState = remember(selectedTabSnapshot?.id) { ContextMenuGestureState() }
     var pageSummary by remember { mutableStateOf<String?>(null) }
+    var retainedSummary by remember { mutableStateOf("") }
+    if (pageSummary != null) retainedSummary = pageSummary.orEmpty()
     var showBlockerDialog by remember { mutableStateOf(false) }
     var newTabIntentConsumed by rememberSaveable(openNewTab) { mutableStateOf(false) }
     var nativeHomeReady by remember(selectedTabSnapshot?.id) { mutableStateOf(false) }
 
-    // Navigation to the tab tray disposes the browser surface. Reassert background media after
-    // that surface is released so the playing tab remains active without keeping the UI alive.
     DisposableEffect(Unit) {
         onDispose {
             viewModel.toolbarState.updateFocus(false)
@@ -168,15 +235,6 @@ fun BrowserScreen(
         }
     }
 
-    /* val activity = LocalContext.current.activity
-    Onboarding { success ->
-        if (success) {
-            viewModel.toolbarState.updateFocus(true)
-        } else {
-            activity?.quit()
-        }
-    } */
-
     ShakeToSummarizeEffect(enabled = appPrefs.shakeToSummarizeEnabled) {
         viewModel.summarizeCurrentPage(
             onResult = { summary ->
@@ -186,54 +244,7 @@ fun BrowserScreen(
                     pageSummary = summary
                 }
             },
-            onError = { appViewModel.showSnackbar(context.getString(R.string.summary_unavailable)) }
-        )
-    }
-
-    pageSummary?.let { summary ->
-        AlertDialog(
-            onDismissRequest = { pageSummary = null },
-            title = { Text(stringResource(R.string.summary_title)) },
-            text = { Text(summary) },
-            confirmButton = {
-                TextButton(onClick = { pageSummary = null }) {
-                    Text(stringResource(R.string.summary_done))
-                }
-            }
-        )
-    }
-
-    if (showBlockerDialog) {
-        AlertDialog(
-            onDismissRequest = { showBlockerDialog = false },
-            title = { Text(stringResource(R.string.native_blocker_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.adblock_site_domain), style = MaterialTheme.typography.labelMedium)
-                    Text(currentUrl.orEmpty().toCleanHost(), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.native_blocker_blocked_count, nativeBlockerState.blockedCount))
-                    BlockingLevel.entries.forEach { level ->
-                        BlockingLevelRow(level, nativeBlockerState.level) {
-                            viewModel.setNativeBlockerLevelForSite(level)
-                            showBlockerDialog = false
-                        }
-                    }
-                    Text(stringResource(R.string.adblock_scope_note), style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setNativeBlockerLevelForSite(null)
-                    showBlockerDialog = false
-                }) {
-                    Text(stringResource(R.string.adblock_default_level))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBlockerDialog = false }) {
-                    Text(stringResource(R.string.summary_done))
-                }
-            },
+            onError = { appViewModel.showSnackbar(context.getString(R.string.summary_unavailable)) },
         )
     }
 
@@ -241,34 +252,34 @@ fun BrowserScreen(
         appViewModel.quit { context.activity?.quit() }
     }
 
-    // Register before the engine handler so page history and text selection take priority.
-    // A tab opened by a site returns to its opener when it has no history of its own.
     BackHandler(enabled = hasParentTab && !isFullScreen) {
         viewModel.returnToParentTab()
     }
 
+    val colors = MiuixTheme.colorScheme
+    val bg = colors.background
     if (currentUrl == null) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+        Box(Modifier.fillMaxSize().background(bg))
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
-        if (appPrefs.showTabStrip && !isFullScreen && !viewModel.toolbarState.hasFocus) {
-            BrowserTabStrip(
-                tabs = tabStripTabs,
-                selectedTabId = selectedTabSnapshot?.id,
-                browserIcons = viewModel.browserIcons,
-                onTabSelected = viewModel::selectTab,
-                onTabClosed = viewModel::closeTab,
-                onNewTab = {
-                    viewModel.openNewMidoriTab(private = private)
-                },
-                compact = compactTabStrip,
-            )
-        }
+    val browserBackdrop = rememberLayerBackdrop {
+        drawRect(bg)
+        drawContent()
+    }
+    RegisterAdvancedMaterialModalBackdrop(browserBackdrop)
+
+    val showFloatingTabStrip = appPrefs.showTabStrip && !isFullScreen && !viewModel.toolbarState.hasFocus
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg),
+    ) {
         HideOnScrollToolbar(
             toolbarState = viewModel.toolbarState,
             toolbarHeight = displayToolbarHeight(compactTabStrip),
+            contentBackdrop = browserBackdrop,
             toolbar = { modifier ->
                 Toolbar(
                     onTextCommit = { text -> viewModel.commitSearch(text, currentUrl.getMidoriSERPCategory()) },
@@ -276,6 +287,19 @@ fun BrowserScreen(
                     toolbarState = viewModel.toolbarState,
                     browserIcons = viewModel.browserIcons,
                     compact = compactTabStrip,
+                    topStrip = if (showFloatingTabStrip && toolbarPosition == ToolbarPosition.TOP) {
+                        {
+                            BrowserTabStrip(
+                                tabs = tabStripTabs,
+                                selectedTabId = selectedTabSnapshot?.id,
+                                browserIcons = viewModel.browserIcons,
+                                onTabSelected = viewModel::selectTab,
+                                onTabClosed = viewModel::closeTab,
+                                onNewTab = { viewModel.openNewMidoriTab(private = private) },
+                                compact = compactTabStrip,
+                            )
+                        }
+                    } else null,
                     beforeTextField = {
                         if (!readerModeStatus.isActive) {
                             AdBlockerAction(protectionEnabled = nativeBlockerState.level != BlockingLevel.OFF) {
@@ -308,10 +332,11 @@ fun BrowserScreen(
                     },
                     afterTextField = {
                         AfterActions(
-                            navigateTo,
-                            viewModel,
-                            appViewModel,
-                            appPrefs.toolbarShortcut,
+                            navigateTo = navigateTo,
+                            viewModel = viewModel,
+                            appViewModel = appViewModel,
+                            toolbarShortcut = appPrefs.toolbarShortcut,
+                            compact = compactTabStrip,
                             onSummarize = {
                                 viewModel.summarizeCurrentPage(
                                     onResult = { summary ->
@@ -323,9 +348,9 @@ fun BrowserScreen(
                                     },
                                     onError = {
                                         appViewModel.showSnackbar(context.getString(R.string.summary_unavailable))
-                                    }
+                                    },
                                 )
-                            }
+                            },
                         )
                     },
                     afterTextFieldVisible = { !viewModel.toolbarState.hasFocus },
@@ -341,82 +366,274 @@ fun BrowserScreen(
                     },
                     onSwipeRight = {
                         if (appPrefs.swipeAddressBarToSwitchTabsEnabled) viewModel.switchTab(-1)
-                    }
+                    },
                 )
             },
-            engineView = engineViewHolder,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            isFullScreen = isFullScreen,
-            lock = { viewModel.showFindInPage || nativeHome || privateHome || blankPage }
-        ) { modifier ->
-            if (nativeHome) {
-                if (nativeHomeReady) GlobalFeatures(appViewModel, viewModel, contextMenuGestureState, onManageLogins = { navigateTo(NavDestination.SavedPasswords) })
-                val canGoBack by viewModel.canGoBackInPage.collectAsStateWithLifecycle()
-                BackHandler(enabled = canGoBack && !viewModel.toolbarState.hasFocus) {
-                    viewModel.sessionUseCases.goBack()
-                }
-                key(selectedTabSnapshot?.id) {
-                    NativeHomeScreen(
-                        tabId = selectedTabSnapshot?.id,
-                        onOpenUrl = viewModel::openHomeUrl,
-                        onSelectTab = viewModel::selectTab,
-                        onSwitchBrowsingMode = { switchBrowsingMode(true) },
-                        onSearch = { viewModel.toolbarState.updateFocus(true) },
-                        onFirstFrameDrawn = { tabId ->
-                            nativeHomeReady = true
-                            (context.applicationContext as MidoriApplication).onNativeHomeFrameDrawn()
-                            context.activity?.reportFullyDrawn()
-                            viewModel.prepareNativeHomeSession(tabId)
-                        },
-                        navigateTo = navigateTo,
-                        modifier = modifier,
+            overlay = {
+                if (showFloatingTabStrip && toolbarPosition == ToolbarPosition.BOTTOM) {
+                    BrowserTabStrip(
+                        tabs = tabStripTabs,
+                        selectedTabId = selectedTabSnapshot?.id,
+                        browserIcons = viewModel.browserIcons,
+                        onTabSelected = viewModel::selectTab,
+                        onTabClosed = viewModel::closeTab,
+                        onNewTab = { viewModel.openNewMidoriTab(private = private) },
+                        compact = compactTabStrip,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = 6.dp)
+                            .zIndex(2f),
                     )
                 }
-            } else if (privateHome || blankPage) {
-                val canGoBack by viewModel.canGoBackInPage.collectAsStateWithLifecycle()
-                BackHandler(enabled = canGoBack && !viewModel.toolbarState.hasFocus) {
-                    viewModel.sessionUseCases.goBack()
-                }
-                if (privateHome) HomePrivateBrowsing(
-                    onSwitchBrowsingMode = { switchBrowsingMode(false) },
-                    modifier = modifier,
-                )
-                else Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("native_blank_home"))
-            } else {
-                GlobalFeatures(appViewModel, viewModel, contextMenuGestureState, onManageLogins = { navigateTo(NavDestination.SavedPasswords) })
 
-                PullToRefreshBox(
-                    onRefresh = { viewModel.reloadUrl() },
-                    enabled = {
-                        !isFullScreen && appPrefs.pullToRefreshEnabled &&
-                        engineViewHolder?.canScrollVerticallyUp() == false &&
-                        engineViewHolder?.getInputResultDetail()?.let {
-                            it.canOverscrollTop() &&
-                            it.canOverscrollLeft() &&
-                            it.canOverscrollRight()
-                        } == true
-                    },
-                    modifier = modifier
-                ) {
-                    EngineView(
-                        engine = viewModel.engine,
-                        modifier = Modifier.fillMaxSize(),
-                        contextMenuGestureState = contextMenuGestureState,
-                    ) { engineView ->
-                        engineViewHolder = engineView
-                        EngineViewFeatures(engineView, viewModel)
+                engineViewHolder?.let { ev ->
+                    FindInPageFeature(
+                        engineView = ev,
+                        store = viewModel.store,
+                        enabled = { !isFullScreen && viewModel.showFindInPage },
+                        onDismiss = { viewModel.updateShowFindInPage(false) },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .zIndex(4f),
+                    )
+                }
+            },
+            engineView = engineViewHolder,
+            modifier = Modifier.fillMaxSize(),
+            isFullScreen = isFullScreen,
+            lock = { viewModel.showFindInPage || nativeHome || privateHome || blankPage },
+        ) { contentMod ->
+            CompositionLocalProvider(LocalFindInPageHostedExternally provides true) {
+                if (nativeHome) {
+                    if (nativeHomeReady) {
+                        GlobalFeatures(
+                            appViewModel,
+                            viewModel,
+                            contextMenuGestureState,
+                            onManageLogins = { navigateTo(NavDestination.SavedPasswords) },
+                        )
+                    }
+                    val canGoBack by viewModel.canGoBackInPage.collectAsStateWithLifecycle()
+                    BackHandler(enabled = canGoBack && !viewModel.toolbarState.hasFocus) {
+                        viewModel.sessionUseCases.goBack()
+                    }
+                    key(selectedTabSnapshot?.id) {
+                        NativeHomeScreen(
+                            tabId = selectedTabSnapshot?.id,
+                            onOpenUrl = viewModel::openHomeUrl,
+                            onSelectTab = viewModel::selectTab,
+                            onSwitchBrowsingMode = { switchBrowsingMode(true) },
+                            onSearch = { viewModel.toolbarState.updateFocus(true) },
+                            onFirstFrameDrawn = { tabId ->
+                                nativeHomeReady = true
+                                (context.applicationContext as MidoriApplication).onNativeHomeFrameDrawn()
+                                context.activity?.reportFullyDrawn()
+                                viewModel.prepareNativeHomeSession(tabId)
+                            },
+                            navigateTo = navigateTo,
+                            modifier = contentMod,
+                        )
+                    }
+                } else if (privateHome || blankPage) {
+                    val canGoBack by viewModel.canGoBackInPage.collectAsStateWithLifecycle()
+                    BackHandler(enabled = canGoBack && !viewModel.toolbarState.hasFocus) {
+                        viewModel.sessionUseCases.goBack()
+                    }
+                    if (privateHome) {
+                        HomePrivateBrowsing(
+                            onSwitchBrowsingMode = { switchBrowsingMode(false) },
+                            modifier = contentMod,
+                        )
+                    } else {
+                        Box(
+                            contentMod
+                                .fillMaxSize()
+                                .background(bg)
+                                .testTag("native_blank_home"),
+                        )
+                    }
+                } else {
+                    GlobalFeatures(
+                        appViewModel,
+                        viewModel,
+                        contextMenuGestureState,
+                        onManageLogins = { navigateTo(NavDestination.SavedPasswords) },
+                    )
+
+                    PullToRefreshBox(
+                        onRefresh = { viewModel.reloadUrl() },
+                        enabled = {
+                            !isFullScreen && appPrefs.pullToRefreshEnabled &&
+                                engineViewHolder?.canScrollVerticallyUp() == false &&
+                                engineViewHolder?.getInputResultDetail()?.let {
+                                    it.canOverscrollTop() &&
+                                        it.canOverscrollLeft() &&
+                                        it.canOverscrollRight()
+                                } == true
+                        },
+                        modifier = contentMod.then(
+                            if (isFullScreen) Modifier else Modifier.statusBarsPadding(),
+                        ),
+                    ) {
+                        EngineView(
+                            engine = viewModel.engine,
+                            modifier = Modifier.fillMaxSize(),
+                            contextMenuGestureState = contextMenuGestureState,
+                        ) { engineView ->
+                            engineViewHolder = engineView
+                            EngineViewFeatures(engineView, viewModel)
+                        }
                     }
                 }
             }
         }
     }
 
-    // Register after the engine session handler so Back exits Reader View before navigating away.
+    TeakAlertDialog(
+        show = pageSummary != null,
+        onDismissRequest = { pageSummary = null },
+        miuixTitle = stringResource(R.string.summary_title),
+        text = {
+            Text(
+                text = retainedSummary,
+                color = colors.onSurface,
+                fontSize = 14.5.sp,
+                lineHeight = 22.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+            )
+        },
+        renderTextContentInMiuix = true,
+        confirmButton = {
+            TeakTextButton(
+                onClick = { pageSummary = null },
+                miuixText = stringResource(R.string.summary_done),
+                primary = true,
+                content = {},
+            )
+        },
+    )
+
+    MiuixBottomSheet(
+        show = showBlockerDialog,
+        title = stringResource(R.string.native_blocker_title),
+        onDismissRequest = { showBlockerDialog = false },
+        sheetHeight = SheetHeight.MEDIUM,
+        contentFadeHeight = 8.dp,
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(TeakContinuousCornerShape(22.dp))
+                    .background(colors.surfaceContainer)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.adblock_site_domain),
+                    fontSize = 12.sp,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = currentUrl.toCleanHost().ifBlank { currentUrl },
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.native_blocker_blocked_count, nativeBlockerState.blockedCount),
+                    fontSize = 13.5.sp,
+                    color = colors.primary,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(TeakContinuousCornerShape(22.dp))
+                    .background(colors.surfaceContainer),
+            ) {
+                BlockingLevel.entries.forEachIndexed { index, level ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            thickness = 0.5.dp,
+                            color = colors.dividerLine,
+                        )
+                    }
+                    BlockingLevelRow(level, nativeBlockerState.level) {
+                        viewModel.setNativeBlockerLevelForSite(level)
+                        showBlockerDialog = false
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.adblock_scope_note),
+                fontSize = 12.5.sp,
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MiuixButton(
+                    onClick = {
+                        viewModel.setNativeBlockerLevelForSite(null)
+                        showBlockerDialog = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = MiuixButtonDefaults.buttonColors(
+                        color = colors.surfaceVariant,
+                        contentColor = colors.onSurface,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.adblock_default_level),
+                        color = colors.onSurface,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                MiuixButton(
+                    onClick = { showBlockerDialog = false },
+                    modifier = Modifier.weight(1f),
+                    colors = MiuixButtonDefaults.buttonColorsPrimary(
+                        color = colors.primary,
+                        contentColor = colors.onPrimary,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.summary_done),
+                        color = colors.onPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+
     BackHandler(enabled = readerModeStatus.isActive && !isFullScreen && !viewModel.toolbarState.hasFocus) {
         readerViewFeature?.onBackPressed()
     }
 }
-
 
 @Composable
 private fun ReaderModeAction(
@@ -439,22 +656,21 @@ private fun ReaderModeAction(
                     R.string.browser_reader_view_open
                 },
             ),
-            modifier = Modifier.size(24.dp),
-            tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            modifier = Modifier.size(21.dp),
+            tint = if (active) MiuixTheme.colorScheme.primary else LocalContentColor.current,
         )
     }
 }
 
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ToolbarAction( // TODO rename ToolbarAction to SmallIconButton and move to global widgets
+fun ToolbarAction(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     onLongClickLabel: String? = null,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     Box(
         modifier = modifier
@@ -469,11 +685,11 @@ fun ToolbarAction( // TODO rename ToolbarAction to SmallIconButton and move to g
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(
                     bounded = false,
-                    radius = ToolbarActionRippleRadius
-                )
+                    radius = ToolbarActionRippleRadius,
+                ),
             )
             .padding(8.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         content()
     }
@@ -484,25 +700,33 @@ fun AfterActions(
     navigateTo: (NavDestination) -> Unit,
     viewModel: BrowserScreenViewModel,
     appViewModel: MidoriApplicationViewModel,
-    toolbarShortcut: org.midorinext.android.preferences.app.ToolbarShortcut,
+    toolbarShortcut: ToolbarShortcut,
     onSummarize: () -> Unit,
+    compact: Boolean = false,
 ) {
-    Row {
+    val buttonSize = displayToolbarHeight(compact)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         ToolbarShortcutAction(
             shortcut = toolbarShortcut,
             viewModel = viewModel,
+            buttonSize = buttonSize,
             onSummarize = onSummarize,
             onEdit = { navigateTo(NavDestination.ToolbarShortcutSettings) },
         )
-        TabsButton(navigateTo, viewModel)
-        BrowserMenuButton(navigateTo, viewModel, appViewModel)
+        TabsButton(navigateTo, viewModel, buttonSize)
+        BrowserMenuButton(navigateTo, viewModel, appViewModel, buttonSize)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ToolbarShortcutAction(
     shortcut: ToolbarShortcut,
     viewModel: BrowserScreenViewModel,
+    buttonSize: Dp,
     onSummarize: () -> Unit,
     onEdit: () -> Unit,
 ) {
@@ -517,41 +741,76 @@ private fun ToolbarShortcutAction(
         ToolbarShortcut.TOOLBAR_SHORTCUT_NONE, ToolbarShortcut.UNRECOGNIZED -> return
     }
     var showEditMenu by remember(shortcut) { mutableStateOf(false) }
-    Box {
-        ToolbarAction(
-            onClick = {
-                when (shortcut) {
-                    ToolbarShortcut.TOOLBAR_SHORTCUT_NEW_TAB -> viewModel.openNewMidoriTab()
-                    ToolbarShortcut.TOOLBAR_SHORTCUT_SHARE -> viewModel.currentUrl.value?.takeIf { it.isNotBlank() }?.let(context::share)
-                    ToolbarShortcut.TOOLBAR_SHORTCUT_BOOKMARK -> viewModel.addBookmark()
-                    ToolbarShortcut.TOOLBAR_SHORTCUT_HOMEPAGE -> viewModel.goToHomepage()
-                    ToolbarShortcut.TOOLBAR_SHORTCUT_BACK -> viewModel.goBack()
-                    ToolbarShortcut.TOOLBAR_SHORTCUT_SUMMARIZE -> onSummarize()
-                    ToolbarShortcut.TOOLBAR_SHORTCUT_NONE, ToolbarShortcut.UNRECOGNIZED -> Unit
-                }
-            },
-            onLongClick = { showEditMenu = true },
-            onLongClickLabel = stringResource(R.string.edit),
-            modifier = Modifier.testTag("toolbar_shortcut"),
+    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
+    val capsuleShape = Capsule()
+    val colors = MiuixTheme.colorScheme
+
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .onGloballyPositioned { anchorBounds = it.boundsInWindow() }
+            .teakGlassControlShadow(capsuleShape)
+            .testTag("toolbar_shortcut"),
+    ) {
+        TeakGlassSurface(
+            modifier = Modifier.fillMaxSize(),
+            shape = capsuleShape,
         ) {
-            Icon(painterResource(icon), stringResource(label), modifier = Modifier.size(24.dp))
-        }
-        Dropdown(expanded = showEditMenu, onDismissRequest = { showEditMenu = false }) {
-            DropdownItem(
-                text = stringResource(R.string.edit),
-                icon = R.drawable.icons_edit,
-                onClick = { showEditMenu = false; onEdit() },
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .combinedClickable(
+                        onClick = {
+                            when (shortcut) {
+                                ToolbarShortcut.TOOLBAR_SHORTCUT_NEW_TAB -> viewModel.openNewMidoriTab()
+                                ToolbarShortcut.TOOLBAR_SHORTCUT_SHARE -> viewModel.currentUrl.value
+                                    ?.takeIf { it.isNotBlank() }?.let(context::share)
+                                ToolbarShortcut.TOOLBAR_SHORTCUT_BOOKMARK -> viewModel.addBookmark()
+                                ToolbarShortcut.TOOLBAR_SHORTCUT_HOMEPAGE -> viewModel.goToHomepage()
+                                ToolbarShortcut.TOOLBAR_SHORTCUT_BACK -> viewModel.goBack()
+                                ToolbarShortcut.TOOLBAR_SHORTCUT_SUMMARIZE -> onSummarize()
+                                ToolbarShortcut.TOOLBAR_SHORTCUT_NONE, ToolbarShortcut.UNRECOGNIZED -> Unit
+                            }
+                        },
+                        onLongClick = { showEditMenu = true },
+                        onLongClickLabel = stringResource(R.string.edit),
+                        role = Role.Button,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = stringResource(label),
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
         }
     }
-}
 
+    TeakAnchoredGlassMenu(
+        visible = showEditMenu,
+        onDismiss = { showEditMenu = false },
+        anchorInWindow = anchorBounds,
+        minWidth = 172.dp,
+    ) {
+        GlassMenuActionRow(
+            icon = R.drawable.icons_edit,
+            label = stringResource(R.string.edit),
+            onClick = {
+                showEditMenu = false
+                onEdit()
+            },
+        )
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TabsButton(
     navigateTo: (NavDestination) -> Unit,
-    viewModel: BrowserScreenViewModel
+    viewModel: BrowserScreenViewModel,
+    buttonSize: Dp = 52.dp,
 ) {
     val tabCount by viewModel.tabCount.collectAsStateWithLifecycle()
     val tabsDescription = if (tabCount == 1) {
@@ -559,83 +818,83 @@ fun TabsButton(
     } else {
         stringResource(R.string.tab_tray_title, tabCount)
     }
-    var showTabsDropdown by remember { mutableStateOf(false) }
-
+    var showTabsMenu by remember { mutableStateOf(false) }
+    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
     val private = LocalMidoriTheme.current.private
-
     val badgeVisible = private && viewModel.toolbarState.visible
+    val capsuleShape = Capsule()
+    val colors = MiuixTheme.colorScheme
 
     Box(
         modifier = Modifier
             .semantics { contentDescription = tabsDescription }
-            .width(ToolbarActionWidth)
-            .fillMaxHeight()
-            .combinedClickable(
-                onClick = {
-                    navigateTo(NavDestination.Tabs)
-                },
-                onLongClick = { showTabsDropdown = true },
-                enabled = true,
-                role = Role.Button,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(
-                    bounded = false,
-                    radius = ToolbarActionRippleRadius
-                )
-            )
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center
+            .size(buttonSize)
+            .onGloballyPositioned { anchorBounds = it.boundsInWindow() }
+            .teakGlassControlShadow(capsuleShape),
     ) {
-        BadgedBox(
-            badge = {
-                if (badgeVisible) {
-                    Badge(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .offset(x = (-4).dp, y = 2.dp)
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.primaryContainer,
-                                CircleShape
-                            )
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.icons_privacy_mask_small),
-                            contentDescription = stringResource(R.string.tab_tray_private_tabs)
-                        )
-                    }
-                }
-            },
-            modifier = Modifier.size(24.dp)
+        TeakGlassSurface(
+            modifier = Modifier.fillMaxSize(),
+            shape = capsuleShape,
         ) {
-            TabCounter(tabCount)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .combinedClickable(
+                        onClick = { navigateTo(NavDestination.Tabs) },
+                        onLongClick = { showTabsMenu = true },
+                        enabled = true,
+                        role = Role.Button,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                BadgedBox(
+                    badge = {
+                        if (badgeVisible) {
+                            Badge(
+                                containerColor = colors.primary,
+                                contentColor = colors.onPrimary,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .offset(x = (-3).dp, y = 2.dp)
+                                    .border(1.dp, colors.surfaceContainer, CircleShape),
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.icons_privacy_mask_small),
+                                    contentDescription = stringResource(R.string.tab_tray_private_tabs),
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.size(22.dp),
+                ) {
+                    TabCounter(tabCount)
+                }
+            }
         }
+    }
 
-        Dropdown(
-            expanded = showTabsDropdown,
-            onDismissRequest = { showTabsDropdown = false },
-            modifier = Modifier.defaultMinSize(minWidth = 240.dp)
-        ) {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            DropdownItem(
-                text = stringResource(id = R.string.browser_new_tab),
-                icon = R.drawable.icons_add_tab,
-                onClick = {
-                    viewModel.openNewMidoriTab(false)
-                    showTabsDropdown = false
-                }
-            )
-            DropdownItem(
-                text = stringResource(id = R.string.browser_new_tab_private),
-                icon = R.drawable.icons_privacy_mask,
-                onClick = {
-                    viewModel.openNewMidoriTab(true)
-                    showTabsDropdown = false
-                }
-            )
-        }
+    TeakAnchoredGlassMenu(
+        visible = showTabsMenu,
+        onDismiss = { showTabsMenu = false },
+        anchorInWindow = anchorBounds,
+        minWidth = 210.dp,
+    ) {
+        GlassMenuActionRow(
+            icon = R.drawable.icons_add_tab,
+            label = stringResource(id = R.string.browser_new_tab),
+            onClick = {
+                viewModel.openNewMidoriTab(false)
+                showTabsMenu = false
+            },
+        )
+        GlassMenuActionRow(
+            icon = R.drawable.icons_privacy_mask,
+            label = stringResource(id = R.string.browser_new_tab_private),
+            onClick = {
+                viewModel.openNewMidoriTab(true)
+                showTabsMenu = false
+            },
+        )
     }
 }
 
@@ -643,10 +902,12 @@ fun TabsButton(
 fun BrowserMenuButton(
     navigateTo: (NavDestination) -> Unit,
     viewModel: BrowserScreenViewModel,
-    appViewModel: MidoriApplicationViewModel
+    appViewModel: MidoriApplicationViewModel,
+    buttonSize: Dp = 52.dp,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val colors = MiuixTheme.colorScheme
     Box {
         val selectedTab by viewModel.selectedTabSnapshot.collectAsStateWithLifecycle()
         var showMenu by rememberSaveable(selectedTab?.id) { mutableStateOf(false) }
@@ -661,26 +922,66 @@ fun BrowserMenuButton(
             }
         }
 
-        ToolbarAction(modifier = Modifier.focusRequester(menuFocus).focusProperties { canFocus = true }
-            .testTag("browser_menu_button"), onClick = {
-            viewModel.toolbarState.updateFocus(false)
-            focusManager.clearFocus(force = true)
-            keyboard?.hide()
-            showMenu = true
-        }) {
+        TeakGlassIconButton(
+            onClick = {
+                viewModel.toolbarState.updateFocus(false)
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
+                showMenu = true
+            },
+            size = buttonSize,
+            modifier = Modifier
+                .focusRequester(menuFocus)
+                .focusProperties { canFocus = true }
+                .testTag("browser_menu_button"),
+        ) {
             Icon(
                 painter = painterResource(id = R.drawable.icons_more_vertical),
                 contentDescription = stringResource(R.string.nav_menu),
-                modifier = Modifier.size(24.dp)
+                tint = colors.onSurface,
+                modifier = Modifier.size(21.dp),
             )
         }
 
         BrowserMenu(
             expanded = showMenu,
-            onDismissRequest= { showMenu = false; restoreMenuFocus = true },
+            onDismissRequest = {
+                showMenu = false
+                restoreMenuFocus = true
+            },
             navigateTo = navigateTo,
             viewModel = viewModel,
-            applicationViewModel = appViewModel
+            applicationViewModel = appViewModel,
+        )
+    }
+}
+
+@Composable
+private fun GlassMenuActionRow(
+    icon: Int,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = colors.onSurface,
+            modifier = Modifier.size(19.dp),
+        )
+        Text(
+            text = label,
+            color = colors.onSurface,
+            fontSize = 15.sp,
+            modifier = Modifier.weight(1f),
         )
     }
 }

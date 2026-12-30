@@ -1,13 +1,23 @@
 package org.midorinext.android.ui.widgets
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
@@ -15,8 +25,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.modal.AlertDialog
+import com.aritxonly.teak.common.modal.TextButton
 import org.midorinext.android.R
 import org.midorinext.android.ui.theme.MidoriBrowserTheme
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun YesNoDialog(
@@ -28,61 +44,94 @@ fun YesNoDialog(
     @DrawableRes icon: Int? = null,
     yesText: String = stringResource(id = R.string.ok),
     noText: String = stringResource(id = R.string.cancel),
-    additionalContent: (@Composable ColumnScope.() -> Unit)? = null
+    additionalContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    val colors = MiuixTheme.colorScheme
+    val hasCustomBody = additionalContent != null || icon != null
+
     AlertDialog(
+        show = true,
         onDismissRequest = onDismissRequest,
-        confirmButton = { Button(
-            onClick = onYes,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.tertiary,
-                contentColor = MaterialTheme.colorScheme.onTertiary
-            )
-        ) { Text(text = yesText) }},
-        dismissButton = { TextButton(onClick = onNo) {
-            Text(
-                text = noText,
-                color = MaterialTheme.colorScheme.tertiary
-            )
-        }},
-        icon = { icon?.let { Icon(painterResource(id = it), contentDescription = "icon") } },
-        title = { title?.let { Text(text = it, modifier = Modifier.fillMaxWidth(), textAlign = if (icon != null) TextAlign.Center else TextAlign.Start) } },
-        text = {
-            if (additionalContent != null) {
-                Column {
+        miuixTitle = title,
+        miuixSummary = if (!hasCustomBody) description else null,
+        renderTextContentInMiuix = hasCustomBody,
+        text = if (hasCustomBody) {
+            {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (icon != null) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(colors.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(id = icon),
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
                     val scrollState = rememberScrollState()
                     if (scrollState.canScrollBackward) {
                         HorizontalDivider()
                     }
-                    Column(modifier = Modifier.verticalScroll(scrollState)) {
-                        description?.let { Text(text = it) }
-                        additionalContent()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(scrollState),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        description?.let {
+                            Text(
+                                text = it,
+                                fontSize = 14.5.sp,
+                                color = colors.onSurfaceVariantSummary,
+                                textAlign = if (icon != null && additionalContent == null) TextAlign.Center else TextAlign.Start,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        additionalContent?.invoke(this)
                     }
                     if (scrollState.canScrollForward) {
                         HorizontalDivider()
                     }
                 }
-            } else {
-                description?.let { Text(text = it) }
             }
+        } else {
+            null
         },
-        shape = MaterialTheme.shapes.extraSmall,
-        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        tonalElevation = 0.dp,
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
+        dismissButton = if (noText.isNotBlank()) {
+            {
+                TextButton(
+                    onClick = onNo,
+                    miuixText = noText,
+                ) {}
+            }
+        } else {
+            null
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onYes,
+                miuixText = yesText,
+                primary = true,
+            ) {}
+        },
     )
 }
 
 @Preview(name = "Complete", showSystemUi = true)
 @Composable
 fun YesNoDialogPreviewComplete() {
-    MidoriBrowserTheme(
-        darkTheme = true,
-        privacy = false
-    ) {
+    MidoriBrowserTheme(darkTheme = true, privacy = false) {
         Box(modifier = Modifier.fillMaxSize()) {
             YesNoDialog(
                 onDismissRequest = {},
@@ -93,7 +142,7 @@ fun YesNoDialogPreviewComplete() {
                 icon = R.drawable.icons_paste,
                 additionalContent = {
                     TextField(value = "additional content", onValueChange = {})
-                }
+                },
             )
         }
     }
@@ -102,113 +151,13 @@ fun YesNoDialogPreviewComplete() {
 @Preview(name = "Text only", showSystemUi = true)
 @Composable
 fun YesNoDialogPreviewTextOnly() {
-    MidoriBrowserTheme(
-        darkTheme = false,
-        privacy = false
-    ) {
+    MidoriBrowserTheme(darkTheme = false, privacy = false) {
         Box(modifier = Modifier.fillMaxSize()) {
             YesNoDialog(
                 onDismissRequest = {},
                 onYes = {},
                 onNo = {},
-                description = stringResource(id = R.string.cleardata_confirm_text)// "Description"
-            )
-        }
-    }
-}
-
-@Preview(name = "Icon and text", showSystemUi = true)
-@Composable
-fun YesNoDialogPreviewIconAndText() {
-    MidoriBrowserTheme(
-        darkTheme = false,
-        privacy = false
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            YesNoDialog(
-                onDismissRequest = {},
-                onYes = {},
-                onNo = {},
-                icon = R.drawable.icons_paste,
-                description = stringResource(id = R.string.cleardata_confirm_text)// "Description"
-            )
-        }
-    }
-}
-
-@Preview(name = "Title and text", showSystemUi = true)
-@Composable
-fun YesNoDialogPreviewTitleAndText() {
-    MidoriBrowserTheme(
-        darkTheme = false,
-        privacy = false
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            YesNoDialog(
-                onDismissRequest = {},
-                onYes = {},
-                onNo = {},
-                title = "Titre",
-                description = "Description"
-            )
-        }
-    }
-}
-
-@Preview(name = "Overflow", showSystemUi = true)
-@Composable
-fun YesNoDialogPreviewOverflow() {
-    MidoriBrowserTheme(
-        darkTheme = false,
-        privacy = false
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            YesNoDialog(
-                onDismissRequest = {},
-                onYes = {},
-                onNo = {},
-                title = "Title",
-                description = "Description",
-                icon = R.drawable.icons_paste,
-                additionalContent = {
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    Text("Additional content")
-                    TextField(value = "aaaza", onValueChange = {})
-                }
+                description = stringResource(id = R.string.cleardata_confirm_text),
             )
         }
     }

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand & About -->
+    <string name="hyperfox_app_name">HyperFox</string>
+    <string name="hyperfox_version_detail">版本 %1$s (Build %2$s) · GeckoView %3$s</string>
+    <string name="hyperfox_ui_engine_label">界面框架</string>
+    <string name="hyperfox_ui_engine_value">HyperOS 4 · TeakUI / Miuix</string>
+
+    <!-- Customize: Liquid Glass -->
+    <string name="hyperfox_liquid_glass_title">液态玻璃材质</string>
+    <string name="hyperfox_liquid_glass_summary">在悬浮栏、按钮与菜单上启用实时模糊与边缘折射</string>
+
+    <!-- Firefox Account & Sync -->
+    <string name="hyperfox_sync_title">Firefox 账号与同步</string>
+    <string name="hyperfox_sync_page_title">Firefox 同步</string>
+    <string name="hyperfox_sync_signed_out_summary">登录以在多设备间同步书签、历史、标签页与密码</string>
+    <string name="hyperfox_sync_syncing">正在同步…</string>
+    <string name="hyperfox_sync_reauth_needed">登录状态已失效，点击重新验证</string>
+    <string name="hyperfox_sync_hero_title">连接你的 Firefox 账号</string>
+    <string name="hyperfox_sync_hero_desc">与桌面端及移动端 Firefox 端到端加密同步书签、历史记录、已打开标签页、密码与自动填充数据。</string>
+    <string name="hyperfox_sync_sign_in_web">登录 Firefox 账号</string>
+    <string name="hyperfox_sync_pair_qr">扫码配对</string>
+    <string name="hyperfox_sync_custom_server_title">自定义同步服务器</string>
+    <string name="hyperfox_sync_custom_server_summary">可选自建 FxA / Tokenserver 地址</string>
+    <string name="hyperfox_sync_custom_server_hint">https://accounts.firefox.com</string>
+    <string name="hyperfox_sync_custom_server_save">保存服务器</string>
+    <string name="hyperfox_sync_custom_server_reset">恢复 Mozilla 默认</string>
+    <string name="hyperfox_sync_account_section">账号信息</string>
+    <string name="hyperfox_sync_default_name">Firefox 用户</string>
+    <string name="hyperfox_sync_device_name">设备名称</string>
+    <string name="hyperfox_sync_device_name_edit_title">修改设备名称</string>
+    <string name="hyperfox_sync_device_name_hint">输入设备名称</string>
+    <string name="hyperfox_sync_last_synced">上次同步</string>
+    <string name="hyperfox_sync_never_synced">从未同步</string>
+    <string name="hyperfox_sync_now">立即同步</string>
+    <string name="hyperfox_sync_engines_section">同步内容</string>
+    <string name="hyperfox_sync_engine_bookmarks">书签</string>
+    <string name="hyperfox_sync_engine_history">历史记录</string>
+    <string name="hyperfox_sync_engine_tabs">已打开标签页</string>
+    <string name="hyperfox_sync_engine_passwords">密码</string>
+    <string name="hyperfox_sync_engine_autofill">地址与付款方式</string>
+    <string name="hyperfox_sync_devices_section">已连接设备</string>
+    <string name="hyperfox_sync_devices_empty">暂未发现其他已同步设备</string>
+    <string name="hyperfox_sync_device_tabs_count">%1$d 个标签页</string>
+    <string name="hyperfox_sync_device_type_desktop">桌面端</string>
+    <string name="hyperfox_sync_device_type_mobile">手机</string>
+    <string name="hyperfox_sync_device_type_tablet">平板</string>
+    <string name="hyperfox_sync_refresh_tabs">刷新设备标签页</string>
+    <string name="hyperfox_sync_sign_out">退出登录</string>
+    <string name="hyperfox_sync_sign_out_title">退出 Firefox 同步？</string>
+    <string name="hyperfox_sync_sign_out_message">此设备将停止同步，本地已保存的浏览数据不会被删除。</string>
+    <string name="hyperfox_sync_reauth_banner">Firefox 账号会话已过期，请重新登录以恢复同步。</string>
+    <string name="hyperfox_sync_reauth_action">重新登录</string>
+
+    <!-- Password Manager Mode -->
+    <string name="hyperfox_pwd_mode_section">密码管理模式</string>
+    <string name="hyperfox_pwd_mode_recommended_badge">推荐</string>
+    <string name="hyperfox_pwd_mode_system_title">Android 系统密码管理器</string>
+    <string name="hyperfox_pwd_mode_system_desc">将密码与通行密钥（Passkeys）交由系统自动填充服务处理，适配 HyperPass、KeePass、Bitwarden 等密码库。</string>
+    <string name="hyperfox_pwd_mode_builtin_title">内置 Firefox 同步密码</string>
+    <string name="hyperfox_pwd_mode_builtin_desc">在 HyperFox 内置保险库保存并自动填充密码，支持通过 Firefox 账号同步。</string>
+    <string name="hyperfox_pwd_mode_system_summary">系统密码管理器（适配 HyperPass / Passkeys）</string>
+    <string name="hyperfox_pwd_mode_builtin_summary">内置 Firefox 同步密码</string>
+    <string name="hyperfox_pwd_system_settings_section">系统自动填充与通行密钥</string>
+    <string name="hyperfox_pwd_open_autofill_settings">打开系统自动填充与凭据设置</string>
+    <string name="hyperfox_pwd_open_autofill_settings_desc">选择或切换 HyperPass 等系统密码与通行密钥提供方</string>
+    <string name="hyperfox_pwd_system_vault_hint">当前已启用系统密码管理器模式，网页登录将直接调用 Android 自动填充与 Passkeys 服务。</string>
+
+    <!-- Extensions -->
+    <string name="hyperfox_ext_search_placeholder">搜索全部 Firefox 扩展 (AMO)…</string>
+    <string name="hyperfox_ext_include_desktop">包含全部 Firefox 扩展</string>
+    <string name="hyperfox_ext_include_desktop_desc">同时搜索 AMO 桌面端扩展（部分扩展可能依赖桌面 API）</string>
+    <string name="hyperfox_ext_install_local_xpi">从本地 .xpi 安装</string>
+    <string name="hyperfox_ext_search_results">搜索结果</string>
+    <string name="hyperfox_ext_searching">正在搜索 addons.mozilla.org…</string>
+    <string name="hyperfox_ext_search_error">搜索失败：%1$s</string>
+    <string name="hyperfox_ext_installing_local">正在安装本地扩展…</string>
+    <string name="hyperfox_ext_install_success">扩展安装成功</string>
+    <string name="hyperfox_ext_ratings_label">评分</string>
+    <string name="hyperfox_ext_version_label">版本</string>
+
+    <!-- Bookmarks / History / Downloads / Permissions / Common -->
+    <string name="hyperfox_bookmarks_root_subtitle">Firefox 书签目录</string>
+    <string name="hyperfox_bookmarks_new_folder">新建文件夹</string>
+    <string name="hyperfox_bookmarks_sort">排序方式</string>
+    <string name="hyperfox_history_clear_all">清空历史</string>
+    <string name="hyperfox_history_subtitle">最近访问的网页</string>
+    <string name="hyperfox_downloads_subtitle_count">%1$d 个文件</string>
+    <string name="hyperfox_downloads_subtitle_empty">管理已下载的文件</string>
+    <string name="hyperfox_permissions_revoke_all">撤销全部站点权限</string>
+    <string name="hyperfox_permissions_empty">暂无已保存的站点权限</string>
+    <string name="hyperfox_permission_allow">允许</string>
+    <string name="hyperfox_permission_block">阻止</string>
+    <string name="hyperfox_permission_ask">询问</string>
+    <string name="hyperfox_permission_microphone">麦克风</string>
+    <string name="hyperfox_permission_bluetooth">蓝牙</string>
+    <string name="hyperfox_permission_camera">相机</string>
+    <string name="hyperfox_permission_local_storage">本地存储</string>
+    <string name="hyperfox_permission_notification">通知</string>
+    <string name="hyperfox_permission_location">位置</string>
+    <string name="hyperfox_permission_autoplay_audible">自动播放（有声）</string>
+    <string name="hyperfox_permission_autoplay_inaudible">自动播放（静音）</string>
+    <string name="hyperfox_permission_drm">受保护媒体 (DRM)</string>
+    <string name="hyperfox_permission_storage_access">跨站存储访问</string>
+    <string name="hyperfox_permission_local_device">本地设备访问</string>
+    <string name="hyperfox_permission_local_network">局域网访问</string>
+    <string name="hyperfox_more_options">更多选项</string>
+    <string name="hyperfox_clear_search">清除</string>
+    <string name="hyperfox_done">完成</string>
+</resources>

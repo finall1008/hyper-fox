@@ -3,115 +3,102 @@ package org.midorinext.android.ui.widgets
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.midorinext.android.R
 import org.midorinext.android.ui.theme.MidoriBrowserTheme
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ScreenHeader(
     title: String,
     @DrawableRes icon: Int? = null,
     scrollableState: ScrollableState? = null,
-    actions: @Composable () -> Unit = {}
+    actions: @Composable () -> Unit = {},
 ) {
     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val colors = MiuixTheme.colorScheme
 
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onSurface
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.background),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .height(56.dp)
-            ) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) {
-                    IconButton(onClick = { backPressedDispatcher?.onBackPressed() }) {
-                        Icon(
-                            painterResource(id = R.drawable.icons_arrow_backward),
-                            contentDescription = stringResource(R.string.nav_back),
-                        )
-                    }
-
-                    if (icon != null) {
-                        Icon(
-                            painter = painterResource(id = icon),
-                            contentDescription = title,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                    }
-
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(2f)
-                    )
-
-                    actions()
-                }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(56.dp)
+                .padding(horizontal = 4.dp),
+        ) {
+            IconButton(onClick = { backPressedDispatcher?.onBackPressed() }) {
+                Icon(
+                    painter = painterResource(id = R.drawable.icons_arrow_backward),
+                    contentDescription = stringResource(R.string.nav_back),
+                    tint = colors.onSurface,
+                )
             }
-            if (scrollableState?.canScrollBackward == true) {
-                HorizontalDivider()
+
+            if (icon != null) {
+                Icon(
+                    painter = painterResource(id = icon),
+                    contentDescription = title,
+                    tint = colors.primary,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
             }
+
+            Text(
+                text = title,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+
+            actions()
+        }
+        if (scrollableState?.canScrollBackward == true) {
+            HorizontalDivider()
         }
     }
-
 }
 
-
 @Preview
-@Composable fun ScreenHeaderPreviewTitleOnly() {
+@Composable
+fun ScreenHeaderPreviewTitleOnly() {
     MidoriBrowserTheme {
-        ScreenHeader(
-            title = "Coucou"
-        )
+        ScreenHeader(title = "HyperFox")
     }
 }
 
 @Preview(uiMode = UI_MODE_NIGHT_YES)
-@Composable fun ScreenHeaderPreviewTitleOnlyNight() {
+@Composable
+fun ScreenHeaderPreviewTitleOnlyNight() {
     MidoriBrowserTheme {
-        ScreenHeader(
-            title = "Coucou"
-        )
-    }
-}
-
-@Preview
-@Composable fun ScreenHeaderPreviewTitleAndIcon() {
-    MidoriBrowserTheme {
-        ScreenHeader(
-            title = "Coucou",
-            icon = R.drawable.icons_lock
-        )
-    }
-}
-
-@Preview
-@Composable fun ScreenHeaderPreviewFull() {
-    MidoriBrowserTheme {
-        ScreenHeader(
-            title = "Coucou",
-            icon = R.drawable.icons_lock,
-            actions = {
-                IconButton(onClick = {}) {
-                    Icon(
-                        painterResource(id = R.drawable.icons_privacy_mask), contentDescription = "test")
-                }
-            }
-        )
+        ScreenHeader(title = "HyperFox")
     }
 }

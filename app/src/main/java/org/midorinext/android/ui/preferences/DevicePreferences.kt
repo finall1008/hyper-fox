@@ -42,9 +42,11 @@ internal fun NotificationSettingsPreference() {
         trailingIcon = R.drawable.icons_open,
         onClicked = {
             try {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                })
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    },
+                )
             } catch (_: ActivityNotFoundException) {
                 context.openAppSystemSettings()
             }

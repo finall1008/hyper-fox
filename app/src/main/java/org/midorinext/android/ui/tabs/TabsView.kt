@@ -1,49 +1,87 @@
 package org.midorinext.android.ui.tabs
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import org.midorinext.android.preferences.app.TabsViewOption
-import org.midorinext.android.ui.widgets.EmptyPagePlaceholder
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.chrome.TeakChromeDefaults
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import com.aritxonly.teak.common.chrome.TeakPageScrollState
+import com.aritxonly.teak.common.chrome.TrackTeakPageScroll
+import kotlinx.coroutines.flow.collectLatest
 import mozilla.components.browser.icons.BrowserIcons
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.thumbnails.storage.ThumbnailStorage
 import org.midorinext.android.R
+import org.midorinext.android.preferences.app.TabsViewOption
 import org.midorinext.android.ui.animation.reduceMotionRequested
-import kotlinx.coroutines.flow.collectLatest
+import org.midorinext.android.ui.widgets.EmptyPagePlaceholder
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SmartTabView(
@@ -77,6 +115,8 @@ fun SmartTabView(
     onStartSelection: () -> Unit = {},
     onRemoveTabFromGroup: (String, String) -> Unit = { _, _ -> },
     carouselState: LazyListState = rememberLazyListState(),
+    pageHeader: (@Composable () -> Unit)? = null,
+    pageState: TeakPageScrollState? = null,
 ) {
     val activeTabs = state.activeTabs
     val inactiveTabs = state.inactiveTabs
@@ -103,12 +143,13 @@ fun SmartTabView(
         drag.clear()
     }
     DisposableEffect(drag) { onDispose { drag.clear() } }
+    val headerOffset = if (pageHeader != null) 1 else 0
     LaunchedEffect(expandedGroupId, groups.size, tabsViewOption) {
         val index = groups.indexOfFirst { it.id == expandedGroupId }
         if (index >= 0) when (tabsViewOption) {
             TabsViewOption.CAROUSEL -> Unit
-            TabsViewOption.LIST -> listState.animateScrollToItem(index)
-            else -> gridState.animateScrollToItem(index)
+            TabsViewOption.LIST -> listState.animateScrollToItem(index + headerOffset)
+            else -> gridState.animateScrollToItem(index + headerOffset)
         }
     }
     LaunchedEffect(drag, tabsViewOption, density) {
@@ -149,42 +190,51 @@ fun SmartTabView(
             if (drag.tabId == null) onTabSelected(selected)
         }
         if (tabsViewOption == TabsViewOption.LIST) {
-            TabRow(tab, tab.id == selectedTabId, thumbnailStorage, selectWithoutDrag, onTabDeleted,
+            TabRow(
+                tab, tab.id == selectedTabId, thumbnailStorage, selectWithoutDrag, onTabDeleted,
                 selectionMode = selectionMode, isSelectedForGrouping = tab.id in selectedTabIds,
                 onLongPressed = onTabLongPressed, dragEnabled = dragEnabled, dragGestureAtParent = true,
                 isBeingDragged = drag.moving && drag.tabId == tab.id,
                 onDragStarted = begin, onDragPositionChanged = move, onDragFinished = finish,
-                onDragCancelled = drag::clear, modifier = boundsModifier)
+                onDragCancelled = drag::clear, modifier = boundsModifier,
+            )
         } else {
-            TabCard(tab, tab.id == selectedTabId, thumbnailStorage, browserIcons, selectWithoutDrag, onTabDeleted,
+            TabCard(
+                tab, tab.id == selectedTabId, thumbnailStorage, browserIcons, selectWithoutDrag, onTabDeleted,
                 selectionMode = selectionMode, isSelectedForGrouping = tab.id in selectedTabIds,
                 onLongPressed = onTabLongPressed, dragEnabled = dragEnabled, dragGestureAtParent = true,
                 isBeingDragged = drag.moving && drag.tabId == tab.id,
                 isDropTarget = dropTarget == TabDropTarget.Tab(tab.id),
                 onDragStarted = begin, onDragPositionChanged = move, onDragFinished = finish,
                 onDragCancelled = drag::clear, previewHeight = height,
-                dismissVertically = tabsViewOption == TabsViewOption.CAROUSEL, modifier = boundsModifier)
+                dismissVertically = tabsViewOption == TabsViewOption.CAROUSEL, modifier = boundsModifier,
+            )
         }
     }
     val groupContent: @Composable (SmartTabGroup, Modifier, Dp?) -> Unit = { group, itemModifier, height ->
         val isSelected = if (selectionMode) group.tabIds.all { it in selectedTabIds }
-            else selectedTabId in group.tabIds
+        else selectedTabId in group.tabIds
         val groupModifier = itemModifier.tabDropBounds(drag, group.id, group = true)
         if (group.id == expandedGroupId) {
-            ExpandedTabGroup(group, thumbnailStorage, groupModifier, tabsViewOption == TabsViewOption.CAROUSEL,
+            ExpandedTabGroup(
+                group, thumbnailStorage, groupModifier, tabsViewOption == TabsViewOption.CAROUSEL,
                 height, selectionMode, drag.tabId != null, onCollapseGroup, { onNewTabInGroup(group) },
-                { onUngroup(group) }, { onEditGroup(group) }, onStartSelection, { onDeleteGroup(group) }, tabContent)
+                { onUngroup(group) }, { onEditGroup(group) }, onStartSelection, { onDeleteGroup(group) }, tabContent,
+            )
         } else {
-            TabGroupCard(group, isSelected, thumbnailStorage,
+            TabGroupCard(
+                group, isSelected, thumbnailStorage,
                 onOpen = { if (selectionMode) onSelectGroup(group) else onOpenGroup(group) },
                 onEdit = { onEditGroup(group) }, onAddTabs = { onAddTabsToGroup(group) },
                 onDelete = { onDeleteGroup(group) }, isDropTarget = dropTarget == TabDropTarget.Group(group.id),
                 onBoundsChanged = {}, modifier = groupModifier,
                 previewHeight = height, compact = tabsViewOption == TabsViewOption.LIST,
                 selectionMode = selectionMode, onSelect = { onSelectGroup(group) },
-                onUngroup = { onUngroup(group) })
+                onUngroup = { onUngroup(group) },
+            )
         }
     }
+
     var awaitingDragSource by remember { mutableStateOf(false) }
     val gesture = if (dragEnabled) Modifier.tabDragGestures(
         id = "tab-tray",
@@ -200,77 +250,191 @@ fun SmartTabView(
         onEnd = { awaitingDragSource = false; finish() },
         onCancel = { awaitingDragSource = false; drag.clear() },
     ) else Modifier
+
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val topContentPadding = statusBarTop + TeakChromeDefaults.ContentTopPadding
+
     Box(modifier.onGloballyPositioned { viewport = it.boundsInWindow() }.then(gesture)) {
         when {
-            state.isEmpty -> EmptyTabsPlaceholder(private)
-            selectionTargetGroupId != null -> TabView(
-                tabs = activeTabs + inactiveTabs, private = private, selectedTabId = selectedTabId,
-                thumbnailStorage = thumbnailStorage, browserIcons = browserIcons,
-                onTabSelected = onTabSelected, onTabDeleted = onTabDeleted,
-                listState = listState, gridState = gridState, carouselState = carouselState,
-                modifier = Modifier.fillMaxSize(), tabsViewOption = tabsViewOption,
-                selectionMode = selectionMode, selectedTabIds = selectedTabIds,
-                onTabSelectionChange = onTabSelectionChange, onTabLongPressed = onTabLongPressed)
-            tabsViewOption == TabsViewOption.CAROUSEL -> TabCarousel(
-                tabs = activeTabs, inactiveTabs = inactiveTabs, groups = groups, state = carouselState,
-                selectedTabId = selectedTabId, thumbnailStorage = thumbnailStorage, browserIcons = browserIcons,
-                onTabSelected = onTabSelected, onTabDeleted = onTabDeleted, modifier = Modifier.fillMaxSize(),
-                draggingTabId = drag.tabId, expandedGroupId = expandedGroupId,
-                tabContent = { tab, itemModifier, height -> tabContent(tab, itemModifier, height) },
-                groupContent = { group, itemModifier, height -> groupContent(group, itemModifier, height) })
-            tabsViewOption == TabsViewOption.GRID -> LazyVerticalGrid(
-                state = gridState, columns = GridCells.Adaptive(150.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
-                userScrollEnabled = drag.tabId == null,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier.fillMaxSize().testTag("tabs_grid"),
-            ) {
-                groups.forEach { group ->
-                    item(key = "grid-group-${group.id}", contentType = "group",
-                        span = { GridItemSpan(if (group.id == expandedGroupId) maxLineSpan else 1) }) {
-                        groupContent(group, if (animationsEnabled) Modifier.animateItem() else Modifier, null)
-                    }
-                }
-                for ((prefix, section) in listOf("active" to activeTabs, "inactive" to inactiveTabs)) {
-                    if (section.isNotEmpty() && (prefix == "inactive" || groups.isEmpty())) {
-                        item(key = "$prefix-header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
-                            TabSectionHeader(stringResource(if (prefix == "active") R.string.browser_active_tabs else R.string.browser_inactive_tabs),
-                                stringResource(R.string.browser_tab_group_count, section.size))
-                        }
-                    }
-                    gridItems(section, key = { "grid-$prefix-${it.id}" }, contentType = { "tab" }) { tab ->
-                        tabContent(tab, if (animationsEnabled) Modifier.animateItem() else Modifier, null)
+            state.isEmpty -> {
+                LaunchedEffect(pageState) { pageState?.reset() }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = TeakChromeDefaults.ContentTopPadding),
+                ) {
+                    pageHeader?.invoke()
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(bottom = 116.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyTabsPlaceholder(private)
                     }
                 }
             }
-            else -> LazyColumn(state = listState, userScrollEnabled = drag.tabId == null,
-                contentPadding = PaddingValues(vertical = 8.dp), modifier = Modifier.fillMaxSize().testTag("tabs_list")) {
-                groups.forEach { group ->
-                    item(key = "group-${group.id}", contentType = "group") {
-                        groupContent(group, (if (animationsEnabled) Modifier.animateItem() else Modifier)
-                            .padding(horizontal = 16.dp, vertical = 4.dp), null)
+            selectionTargetGroupId != null -> {
+                if (pageState != null) {
+                    when (tabsViewOption) {
+                        TabsViewOption.LIST -> TrackTeakPageScroll(listState, pageState)
+                        TabsViewOption.GRID -> TrackTeakPageScroll(gridState, pageState)
+                        else -> LaunchedEffect(pageState) { pageState.reset() }
                     }
                 }
-                for ((prefix, section) in listOf("active" to activeTabs, "inactive" to inactiveTabs)) {
-                    if (section.isNotEmpty() && (groups.isNotEmpty() || inactiveTabs.isNotEmpty())) {
-                        item(key = "$prefix-header", contentType = "header") {
-                            TabSectionHeader(stringResource(if (prefix == "active") R.string.browser_active_tabs else R.string.browser_inactive_tabs),
-                                stringResource(R.string.browser_tab_group_count, section.size))
+                TabView(
+                    tabs = activeTabs + inactiveTabs,
+                    private = private,
+                    selectedTabId = selectedTabId,
+                    thumbnailStorage = thumbnailStorage,
+                    browserIcons = browserIcons,
+                    onTabSelected = onTabSelected,
+                    onTabDeleted = onTabDeleted,
+                    listState = listState,
+                    gridState = gridState,
+                    carouselState = carouselState,
+                    modifier = Modifier.fillMaxSize(),
+                    tabsViewOption = tabsViewOption,
+                    selectionMode = selectionMode,
+                    selectedTabIds = selectedTabIds,
+                    onTabSelectionChange = onTabSelectionChange,
+                    onTabLongPressed = onTabLongPressed,
+                    topPadding = topContentPadding,
+                    pageHeader = pageHeader,
+                )
+            }
+            tabsViewOption == TabsViewOption.CAROUSEL -> {
+                LaunchedEffect(pageState) { pageState?.reset() }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = TeakChromeDefaults.ContentTopPadding),
+                ) {
+                    pageHeader?.invoke()
+                    TabCarousel(
+                        tabs = activeTabs,
+                        inactiveTabs = inactiveTabs,
+                        groups = groups,
+                        state = carouselState,
+                        selectedTabId = selectedTabId,
+                        thumbnailStorage = thumbnailStorage,
+                        browserIcons = browserIcons,
+                        onTabSelected = onTabSelected,
+                        onTabDeleted = onTabDeleted,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        draggingTabId = drag.tabId,
+                        expandedGroupId = expandedGroupId,
+                        tabContent = { tab, itemModifier, height -> tabContent(tab, itemModifier, height) },
+                        groupContent = { group, itemModifier, height -> groupContent(group, itemModifier, height) },
+                    )
+                }
+            }
+            tabsViewOption == TabsViewOption.GRID -> {
+                if (pageState != null) TrackTeakPageScroll(gridState, pageState)
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(152.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    userScrollEnabled = drag.tabId == null,
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topContentPadding,
+                        bottom = navBarBottom + 116.dp,
+                    ),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("tabs_grid"),
+                ) {
+                    if (pageHeader != null) {
+                        item(key = "tabs_page_header", contentType = "page_header", span = { GridItemSpan(maxLineSpan) }) {
+                            pageHeader()
                         }
                     }
-                    items(section, key = { "$prefix-${it.id}" }, contentType = { "tab" }) { tab ->
-                        tabContent(tab, if (animationsEnabled) Modifier.animateItem() else Modifier, null)
+                    groups.forEach { group ->
+                        item(
+                            key = "grid-group-${group.id}",
+                            contentType = "group",
+                            span = { GridItemSpan(if (group.id == expandedGroupId) maxLineSpan else 1) },
+                        ) {
+                            groupContent(group, if (animationsEnabled) Modifier.animateItem() else Modifier, null)
+                        }
+                    }
+                    for ((prefix, section) in listOf("active" to activeTabs, "inactive" to inactiveTabs)) {
+                        if (section.isNotEmpty() && (prefix == "inactive" || groups.isEmpty())) {
+                            item(key = "$prefix-header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
+                                TabSectionHeader(
+                                    title = stringResource(if (prefix == "active") R.string.browser_active_tabs else R.string.browser_inactive_tabs),
+                                    subtitle = stringResource(R.string.browser_tab_group_count, section.size),
+                                    horizontalPadding = 4.dp,
+                                )
+                            }
+                        }
+                        gridItems(section, key = { "grid-$prefix-${it.id}" }, contentType = { "tab" }) { tab ->
+                            tabContent(tab, if (animationsEnabled) Modifier.animateItem() else Modifier, null)
+                        }
+                    }
+                }
+            }
+            else -> {
+                if (pageState != null) TrackTeakPageScroll(listState, pageState)
+                LazyColumn(
+                    state = listState,
+                    userScrollEnabled = drag.tabId == null,
+                    contentPadding = PaddingValues(top = topContentPadding, bottom = navBarBottom + 116.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("tabs_list"),
+                ) {
+                    if (pageHeader != null) {
+                        item(key = "tabs_page_header", contentType = "page_header") {
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                pageHeader()
+                            }
+                        }
+                    }
+                    groups.forEach { group ->
+                        item(key = "group-${group.id}", contentType = "group") {
+                            groupContent(
+                                group,
+                                (if (animationsEnabled) Modifier.animateItem() else Modifier)
+                                    .padding(horizontal = 16.dp, vertical = 5.dp),
+                                null,
+                            )
+                        }
+                    }
+                    for ((prefix, section) in listOf("active" to activeTabs, "inactive" to inactiveTabs)) {
+                        if (section.isNotEmpty() && (groups.isNotEmpty() || inactiveTabs.isNotEmpty())) {
+                            item(key = "$prefix-header", contentType = "header") {
+                                TabSectionHeader(
+                                    title = stringResource(if (prefix == "active") R.string.browser_active_tabs else R.string.browser_inactive_tabs),
+                                    subtitle = stringResource(R.string.browser_tab_group_count, section.size),
+                                )
+                            }
+                        }
+                        items(section, key = { "$prefix-${it.id}" }, contentType = { "tab" }) { tab ->
+                            tabContent(tab, if (animationsEnabled) Modifier.animateItem() else Modifier, null)
+                        }
                     }
                 }
             }
         }
-        if (drag.moving) tabsById[drag.tabId]?.let { tab ->
-            DraggedTabPreview(drag, tab, thumbnailStorage, viewport)
+        if (drag.moving) {
+            tabsById[drag.tabId]?.let { tab ->
+                DraggedTabPreview(drag, tab, thumbnailStorage, viewport)
+            }
         }
     }
-
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TabGroupCard(
     group: SmartTabGroup,
@@ -289,7 +453,8 @@ internal fun TabGroupCard(
     onSelect: () -> Unit = {},
     onUngroup: () -> Unit = {},
 ) {
-    val shape = RoundedCornerShape(if (compact) 14.dp else 16.dp)
+    val colors = MiuixTheme.colorScheme
+    val shape = TeakContinuousCornerShape(22.dp)
     val color = group.color.toComposeColor()
 
     Card(
@@ -299,56 +464,67 @@ internal fun TabGroupCard(
             .onGloballyPositioned { onBoundsChanged(it.boundsInWindow()) }
             .semantics { this.selected = selected }
             .border(
-                width = if (selected || isDropTarget) 2.dp else 1.dp,
+                width = if (selected || isDropTarget) 2.dp else 0.8.dp,
                 color = when {
                     isDropTarget -> color
-                    selected -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.outlineVariant
+                    selected -> colors.primary
+                    else -> colors.dividerLine
                 },
-                shape = shape
+                shape = shape,
             )
             .clip(shape)
             .combinedClickable(onClick = onOpen, onLongClick = onSelect),
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = if (isDropTarget) color.copy(alpha = 0.14f)
-                else MaterialTheme.colorScheme.surfaceContainerLow
-        )
+            containerColor = if (isDropTarget) color.copy(alpha = 0.14f) else colors.surfaceContainer,
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = if (compact) 88.dp else 56.dp)
-                .padding(start = if (compact) 10.dp else 12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = if (compact) 84.dp else 52.dp)
+                .padding(start = 12.dp),
         ) {
             if (compact) {
                 TabGroupPreview(
                     group = group,
                     thumbnailStorage = thumbnailStorage,
-                    modifier = Modifier.width(72.dp).height(64.dp).clip(RoundedCornerShape(10.dp))
+                    modifier = Modifier
+                        .width(68.dp)
+                        .height(62.dp)
+                        .clip(TeakContinuousCornerShape(12.dp)),
                 )
             }
             GroupCount(group)
             Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(
                     text = group.name,
-                    style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.labelLarge,
+                    fontSize = if (compact) 15.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(R.string.browser_tab_group_count, group.tabs.size),
-                    style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    color = colors.onSurfaceVariantSummary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (selectionMode) {
                 RadioButton(selected = selected, onClick = onSelect)
             } else {
-                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.icons_close), stringResource(R.string.browser_close_all_tabs))
+                IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.icons_close),
+                        stringResource(R.string.browser_close_all_tabs),
+                        tint = colors.onSurfaceVariantSummary,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
         }
@@ -356,8 +532,10 @@ internal fun TabGroupCard(
             TabGroupPreview(
                 group = group,
                 thumbnailStorage = thumbnailStorage,
-                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
-                    .then(previewHeight?.let { Modifier.height(it) } ?: Modifier.aspectRatio(0.76f))
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
+                    .then(previewHeight?.let { Modifier.height(it) } ?: Modifier.aspectRatio(0.76f)),
             )
         }
     }
@@ -367,21 +545,26 @@ internal fun TabGroupCard(
 internal fun TabGroupPreview(
     group: SmartTabGroup,
     thumbnailStorage: ThumbnailStorage,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val rows = 2
+    val colors = MiuixTheme.colorScheme
+    val cellShape = TeakContinuousCornerShape(12.dp)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(rows) { row ->
+        repeat(2) { row ->
             Row(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 repeat(2) { column ->
                     val tab = group.tabs.getOrNull(row * 2 + column)
                     Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(cellShape)
+                            .background(colors.surfaceVariant),
                     ) {
                         if (tab != null) {
                             TabPreview(tab, thumbnailStorage, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -397,14 +580,27 @@ internal fun TabGroupPreview(
 private fun TabSectionHeader(
     title: String,
     subtitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 20.dp,
 ) {
-    Column(modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onBackgroundVariant,
+        )
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            fontSize = 12.sp,
+            color = colors.onSurfaceVariantSummary,
         )
     }
 }
@@ -435,7 +631,9 @@ fun TabView(
     selectedTabIds: Set<String> = emptySet(),
     onTabSelectionChange: (String) -> Unit = {},
     onTabLongPressed: (TabSessionState) -> Unit = {},
-    carouselState: LazyListState = rememberLazyListState()
+    carouselState: LazyListState = rememberLazyListState(),
+    topPadding: Dp = 12.dp,
+    pageHeader: (@Composable () -> Unit)? = null,
 ) {
     if (tabs.isNotEmpty()) {
         when (tabsViewOption) {
@@ -450,7 +648,11 @@ fun TabView(
                 selectionMode = selectionMode,
                 selectedTabIds = selectedTabIds,
                 onTabSelectionChange = onTabSelectionChange,
-                onTabLongPressed = onTabLongPressed
+                onTabLongPressed = onTabLongPressed,
+                topPadding = topPadding,
+                header = pageHeader?.let { hdr ->
+                    { Box(Modifier.padding(horizontal = 16.dp)) { hdr() } }
+                },
             )
             TabsViewOption.GRID -> TabGrid(
                 tabs = tabs,
@@ -464,21 +666,35 @@ fun TabView(
                 selectionMode = selectionMode,
                 selectedTabIds = selectedTabIds,
                 onTabSelectionChange = onTabSelectionChange,
-                onTabLongPressed = onTabLongPressed
+                onTabLongPressed = onTabLongPressed,
+                topPadding = topPadding,
+                header = pageHeader,
             )
-            TabsViewOption.CAROUSEL -> TabCarousel(
-                tabs = tabs,
-                state = carouselState,
-                selectedTabId = selectedTabId,
-                thumbnailStorage = thumbnailStorage,
-                browserIcons = browserIcons,
-                onTabSelected = onTabSelected,
-                onTabDeleted = onTabDeleted,
-                modifier = modifier,
-                selectionMode = selectionMode,
-                selectedTabIds = selectedTabIds,
-                onTabLongPressed = onTabLongPressed
-            )
+            TabsViewOption.CAROUSEL -> {
+                Column(
+                    modifier = modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = TeakChromeDefaults.ContentTopPadding),
+                ) {
+                    pageHeader?.invoke()
+                    TabCarousel(
+                        tabs = tabs,
+                        state = carouselState,
+                        selectedTabId = selectedTabId,
+                        thumbnailStorage = thumbnailStorage,
+                        browserIcons = browserIcons,
+                        onTabSelected = onTabSelected,
+                        onTabDeleted = onTabDeleted,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        selectionMode = selectionMode,
+                        selectedTabIds = selectedTabIds,
+                        onTabLongPressed = onTabLongPressed,
+                    )
+                }
+            }
             TabsViewOption.UNRECOGNIZED -> {}
         }
     } else {
@@ -491,6 +707,6 @@ private fun EmptyTabsPlaceholder(private: Boolean) {
     EmptyPagePlaceholder(
         icon = if (private) R.drawable.icons_privacy_mask else R.drawable.icons_tab_smiley,
         title = stringResource(id = if (private) R.string.browser_tabs_empty_title_private else R.string.browser_tabs_empty_title),
-        subtitle = stringResource(id = if (private) R.string.browser_tabs_empty_subtitle_private else R.string.browser_tabs_empty_subtitle)
+        subtitle = stringResource(id = if (private) R.string.browser_tabs_empty_subtitle_private else R.string.browser_tabs_empty_subtitle),
     )
 }

@@ -1,9 +1,8 @@
 package org.midorinext.android.ui.preferences
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
 import android.app.KeyguardManager
 import android.os.Build
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,77 +10,118 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.teak.common.chrome.TeakLoadingRow
+import com.aritxonly.teak.common.modal.AlertDialog
+import com.aritxonly.teak.common.modal.TextButton
+import com.aritxonly.teak.common.settings.TeakSettingsCard
 import mozilla.components.concept.storage.Address
 import mozilla.components.concept.storage.CreditCard
 import mozilla.components.concept.storage.Login
 import org.midorinext.android.R
 import org.midorinext.android.ext.activity
-import org.midorinext.android.ui.widgets.ScreenHeader
+import org.midorinext.android.ui.theme.HyperDanger
+import org.midorinext.android.ui.widgets.HyperCard
+import org.midorinext.android.ui.widgets.HyperPrimaryButton
+import org.midorinext.android.ui.widgets.HyperSecondaryButton
+import org.midorinext.android.ui.widgets.HyperSectionLabel
+import org.midorinext.android.ui.widgets.HyperTagPill
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.YearMonth
 
 @Composable
-fun SavedPasswordsScreen(viewModel: SecureDataViewModel = hiltViewModel()) {
+fun SavedPasswordsScreen(
+    viewModel: SecureDataViewModel = hiltViewModel(),
+    preferencesViewModel: PreferencesViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val appPrefs by preferencesViewModel.appPreferences.collectAsStateWithLifecycle()
+
     SecureUnlockGate(
         title = stringResource(R.string.settings_saved_passwords),
         onUnlocked = viewModel::loadPasswords,
     ) {
-        SecureScreenScaffold(title = stringResource(R.string.settings_saved_passwords)) {
-            SecureStatusHeader(
-                title = stringResource(R.string.passwords_vault_title),
-                description = stringResource(R.string.passwords_vault_description),
-                count = state.logins.size,
-            )
-            StateMessage(state)
-            if (!state.loading && state.logins.isEmpty()) {
-                SecureEmptyState(
-                    title = stringResource(R.string.passwords_empty),
-                    description = stringResource(R.string.passwords_empty_description),
+        PreferenceScreenScaffold(
+            title = stringResource(R.string.settings_saved_passwords),
+            subtitle = stringResource(R.string.secure_items_count, state.logins.size),
+        ) {
+            item(key = "pwd_mode_card") {
+                PasswordManagerModeSelectorCard(
+                    currentMode = appPrefs.passwordManagerMode,
+                    onSelectMode = preferencesViewModel::updatePasswordManagerMode,
                 )
+            }
+
+            item(key = "pwd_system_link") {
+                TeakSettingsCard {
+                    SettingsNavRow(
+                        label = R.string.hyperfox_pwd_open_autofill_settings,
+                        description = stringResource(R.string.hyperfox_pwd_open_autofill_settings_desc),
+                        leadingIcon = R.drawable.icons_password,
+                        trailingIcon = R.drawable.icons_open,
+                        onClicked = { openSystemAutofillOrCredentialSettings(context) },
+                    )
+                }
+            }
+
+            item(key = "pwd_status") {
+                Spacer(Modifier.height(10.dp))
+                SecureStatusHeader(
+                    title = stringResource(R.string.passwords_vault_title),
+                    description = stringResource(R.string.passwords_vault_description),
+                    count = state.logins.size,
+                )
+                StateMessage(state)
+            }
+
+            if (!state.loading && state.logins.isEmpty()) {
+                item(key = "pwd_empty") {
+                    SecureEmptyState(
+                        title = stringResource(R.string.passwords_empty),
+                        description = stringResource(R.string.passwords_empty_description),
+                    )
+                }
             } else {
-                state.logins.forEach { login ->
-                    key(login.guid) {
-                        LoginCard(login = login, onDelete = { viewModel.deleteLogin(login.guid) })
-                    }
+                items(
+                    count = state.logins.size,
+                    key = { idx -> state.logins[idx].guid },
+                ) { idx ->
+                    val login = state.logins[idx]
+                    Spacer(Modifier.height(8.dp))
+                    LoginCard(login = login, onDelete = { viewModel.deleteLogin(login.guid) })
                 }
             }
         }
@@ -91,6 +131,7 @@ fun SavedPasswordsScreen(viewModel: SecureDataViewModel = hiltViewModel()) {
 @Composable
 fun SavedAutofillScreen(viewModel: SecureDataViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val colors = MiuixTheme.colorScheme
     var showCardDialog by remember { mutableStateOf(false) }
     var showAddressDialog by remember { mutableStateOf(false) }
 
@@ -98,48 +139,85 @@ fun SavedAutofillScreen(viewModel: SecureDataViewModel = hiltViewModel()) {
         title = stringResource(R.string.settings_autofill_title),
         onUnlocked = viewModel::loadAutofill,
     ) {
-        SecureScreenScaffold(title = stringResource(R.string.settings_autofill_title)) {
-            SecureStatusHeader(
-                title = stringResource(R.string.autofill_vault_title),
-                description = stringResource(R.string.autofill_vault_description),
-                count = state.cards.size + state.addresses.size,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Button(onClick = { showCardDialog = true }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_autofill_add_card))
-                }
-                OutlinedButton(onClick = { showAddressDialog = true }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_autofill_add_address))
-                }
-            }
-            StateMessage(state)
-            SectionTitle(stringResource(R.string.settings_autofill_cards))
-            Text(
-                stringResource(R.string.card_security_code_note),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!state.loading && state.cards.isEmpty()) {
-                SecureEmptyState(
-                    title = stringResource(R.string.saved_cards_empty),
-                    description = stringResource(R.string.saved_cards_empty_description),
+        PreferenceScreenScaffold(
+            title = stringResource(R.string.settings_autofill_title),
+            subtitle = stringResource(R.string.secure_items_count, state.cards.size + state.addresses.size),
+        ) {
+            item(key = "autofill_header") {
+                Spacer(Modifier.height(8.dp))
+                SecureStatusHeader(
+                    title = stringResource(R.string.autofill_vault_title),
+                    description = stringResource(R.string.autofill_vault_description),
+                    count = state.cards.size + state.addresses.size,
                 )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HyperPrimaryButton(
+                        text = stringResource(R.string.settings_autofill_add_card),
+                        onClick = { showCardDialog = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                    HyperSecondaryButton(
+                        text = stringResource(R.string.settings_autofill_add_address),
+                        onClick = { showAddressDialog = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                StateMessage(state)
             }
-            state.cards.forEach { card ->
+
+            item(key = "cards_section") {
+                Spacer(Modifier.height(10.dp))
+                HyperSectionLabel(
+                    text = stringResource(R.string.settings_autofill_cards),
+                    trailing = "${state.cards.size}",
+                )
+                Text(
+                    text = stringResource(R.string.card_security_code_note),
+                    fontSize = 12.5.sp,
+                    color = colors.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                if (!state.loading && state.cards.isEmpty()) {
+                    SecureEmptyState(
+                        title = stringResource(R.string.saved_cards_empty),
+                        description = stringResource(R.string.saved_cards_empty_description),
+                    )
+                }
+            }
+
+            items(
+                count = state.cards.size,
+                key = { idx -> "card_${state.cards[idx].guid}" },
+            ) { idx ->
+                val card = state.cards[idx]
+                Spacer(Modifier.height(8.dp))
                 CreditCardRow(card = card, onDelete = { viewModel.deleteCard(card.guid) })
             }
-            SectionTitle(stringResource(R.string.settings_autofill_addresses))
-            if (!state.loading && state.addresses.isEmpty()) {
-                SecureEmptyState(
-                    title = stringResource(R.string.saved_addresses_empty),
-                    description = stringResource(R.string.saved_addresses_empty_description),
+
+            item(key = "addresses_section") {
+                Spacer(Modifier.height(10.dp))
+                HyperSectionLabel(
+                    text = stringResource(R.string.settings_autofill_addresses),
+                    trailing = "${state.addresses.size}",
                 )
+                if (!state.loading && state.addresses.isEmpty()) {
+                    SecureEmptyState(
+                        title = stringResource(R.string.saved_addresses_empty),
+                        description = stringResource(R.string.saved_addresses_empty_description),
+                    )
+                }
             }
-            state.addresses.forEach { address ->
+
+            items(
+                count = state.addresses.size,
+                key = { idx -> "addr_${state.addresses[idx].guid}" },
+            ) { idx ->
+                val address = state.addresses[idx]
+                Spacer(Modifier.height(8.dp))
                 AddressRow(address = address, onDelete = { viewModel.deleteAddress(address.guid) })
             }
         }
@@ -173,6 +251,7 @@ private fun SecureUnlockGate(
 ) {
     val context = LocalContext.current
     val activity = context.activity
+    val colors = MiuixTheme.colorScheme
     var unlocked by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val unlockSubtitle = stringResource(R.string.secure_unlock_subtitle)
@@ -210,8 +289,8 @@ private fun SecureUnlockGate(
                     .setConfirmationRequired(false)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     builder.setAllowedAuthenticators(
-                        androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                            androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL,
                     )
                 } else {
                     @Suppress("DEPRECATION")
@@ -227,32 +306,52 @@ private fun SecureUnlockGate(
     if (unlocked) {
         content()
     } else {
-        SecureScreenScaffold(title = title) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.icons_lock),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        stringResource(R.string.secure_unlock_description),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    error?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Button(onClick = authenticate) {
-                        Text(stringResource(R.string.secure_unlock_action))
+        PreferenceScreenScaffold(title = title) {
+            item(key = "unlock_card") {
+                Spacer(Modifier.height(12.dp))
+                HyperCard(horizontalMargin = 0.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(colors.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.icons_lock),
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        Text(
+                            text = title,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.secure_unlock_description),
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = colors.onBackgroundVariant,
+                        )
+                        error?.let {
+                            Text(
+                                text = it,
+                                fontSize = 13.5.sp,
+                                color = HyperDanger,
+                            )
+                        }
+                        HyperPrimaryButton(
+                            text = stringResource(R.string.secure_unlock_action),
+                            onClick = authenticate,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -262,34 +361,68 @@ private fun SecureUnlockGate(
 
 @Composable
 private fun LoginCard(login: Login, onDelete: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
     var showPassword by remember(login.guid) { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    SecureItemCard {
-        Row(verticalAlignment = Alignment.Top) {
+
+    HyperCard(horizontalMargin = 0.dp) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(login.origin, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(login.username.ifBlank { stringResource(R.string.passwords_no_username) })
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = login.origin,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = login.username.ifBlank { stringResource(R.string.passwords_no_username) },
+                    fontSize = 14.sp,
+                    color = colors.onSurfaceSecondary,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        if (showPassword) login.password else "••••••••••••",
+                        text = if (showPassword) login.password else "••••••••••••",
+                        fontSize = 13.5.sp,
+                        fontFamily = if (showPassword) FontFamily.Monospace else FontFamily.Default,
+                        color = colors.onBackgroundVariant,
                         modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    IconButton(onClick = { showPassword = !showPassword }) {
+                    IconButton(
+                        onClick = { showPassword = !showPassword },
+                        backgroundColor = colors.surfaceVariant,
+                        cornerRadius = 18.dp,
+                        minWidth = 36.dp,
+                        minHeight = 36.dp,
+                    ) {
                         Icon(
                             painter = painterResource(if (showPassword) R.drawable.icons_eye_off else R.drawable.icons_eye),
                             contentDescription = stringResource(
                                 if (showPassword) R.string.passwords_hide else R.string.passwords_show,
                             ),
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
             }
-            IconButton(onClick = { confirmDelete = true }) {
-                Icon(painterResource(R.drawable.icons_trash), stringResource(R.string.passwords_delete))
+            IconButton(
+                onClick = { confirmDelete = true },
+                minWidth = 36.dp,
+                minHeight = 36.dp,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icons_trash),
+                    contentDescription = stringResource(R.string.passwords_delete),
+                    tint = HyperDanger,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
+
     if (confirmDelete) {
         ConfirmDeleteDialog(
             title = stringResource(R.string.passwords_delete_confirm),
@@ -304,23 +437,45 @@ private fun LoginCard(login: Login, onDelete: () -> Unit) {
 
 @Composable
 private fun CreditCardRow(card: CreditCard, onDelete: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
     var confirmDelete by remember { mutableStateOf(false) }
-    SecureItemCard {
+
+    HyperCard(horizontalMargin = 0.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(card.billingName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(card.obfuscatedCardNumber, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    stringResource(R.string.saved_cards_expires, card.expiryMonth, card.expiryYear),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = card.billingName,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = card.obfuscatedCardNumber,
+                    fontSize = 14.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = colors.onBackgroundVariant,
+                )
+                Text(
+                    text = stringResource(R.string.saved_cards_expires, card.expiryMonth, card.expiryYear),
+                    fontSize = 12.5.sp,
+                    color = colors.onBackgroundVariant,
                 )
             }
-            IconButton(onClick = { confirmDelete = true }) {
-                Icon(painterResource(R.drawable.icons_trash), stringResource(R.string.saved_cards_delete))
+            IconButton(
+                onClick = { confirmDelete = true },
+                minWidth = 36.dp,
+                minHeight = 36.dp,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icons_trash),
+                    contentDescription = stringResource(R.string.saved_cards_delete),
+                    tint = HyperDanger,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
+
     if (confirmDelete) {
         ConfirmDeleteDialog(
             title = stringResource(R.string.saved_cards_delete_confirm),
@@ -335,24 +490,46 @@ private fun CreditCardRow(card: CreditCard, onDelete: () -> Unit) {
 
 @Composable
 private fun AddressRow(address: Address, onDelete: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
     var confirmDelete by remember { mutableStateOf(false) }
-    SecureItemCard {
+
+    HyperCard(horizontalMargin = 0.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(address.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(address.streetAddress, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    listOf(address.addressLevel2, address.addressLevel1, address.postalCode, address.country)
-                        .filter(String::isNotBlank).joinToString(", "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = address.name,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = address.streetAddress,
+                    fontSize = 14.sp,
+                    color = colors.onBackgroundVariant,
+                )
+                Text(
+                    text = listOf(address.addressLevel2, address.addressLevel1, address.postalCode, address.country)
+                        .filter(String::isNotBlank)
+                        .joinToString(", "),
+                    fontSize = 12.5.sp,
+                    color = colors.onBackgroundVariant,
                 )
             }
-            IconButton(onClick = { confirmDelete = true }) {
-                Icon(painterResource(R.drawable.icons_trash), stringResource(R.string.saved_addresses_delete))
+            IconButton(
+                onClick = { confirmDelete = true },
+                minWidth = 36.dp,
+                minHeight = 36.dp,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icons_trash),
+                    contentDescription = stringResource(R.string.saved_addresses_delete),
+                    tint = HyperDanger,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
+
     if (confirmDelete) {
         ConfirmDeleteDialog(
             title = stringResource(R.string.saved_addresses_delete_confirm),
@@ -370,6 +547,7 @@ private fun AddCardDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, Int, Int) -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     var name by remember { mutableStateOf("") }
     var number by remember { mutableStateOf("") }
     var month by remember { mutableStateOf("") }
@@ -381,70 +559,81 @@ private fun AddCardDialog(
     val requiredFields = stringResource(R.string.secure_required_fields)
 
     AlertDialog(
+        show = true,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.saved_cards_add)) },
+        miuixTitle = stringResource(R.string.saved_cards_add),
+        renderTextContentInMiuix = true,
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(
+                TextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.saved_cards_cardholder)) },
+                    label = stringResource(R.string.saved_cards_cardholder),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                TextField(
                     value = number,
                     onValueChange = { value -> number = value.filter(Char::isDigit).take(19) },
-                    label = { Text(stringResource(R.string.saved_cards_card_number)) },
+                    label = stringResource(R.string.saved_cards_card_number),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                    TextField(
                         value = month,
                         onValueChange = { month = it.filter(Char::isDigit).take(2) },
-                        label = { Text(stringResource(R.string.saved_cards_month)) },
+                        label = stringResource(R.string.saved_cards_month),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    OutlinedTextField(
+                    TextField(
                         value = year,
                         onValueChange = { year = it.filter(Char::isDigit).take(4) },
-                        label = { Text(stringResource(R.string.saved_cards_year)) },
+                        label = stringResource(R.string.saved_cards_year),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(it, color = HyperDanger, fontSize = 13.sp) }
                 Text(
-                    stringResource(R.string.saved_cards_encryption_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = stringResource(R.string.saved_cards_encryption_note),
+                    fontSize = 12.sp,
+                    color = colors.onBackgroundVariant,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val expiryMonth = month.toIntOrNull()
-                val expiryYear = year.toIntOrNull()
-                error = when {
-                    name.isBlank() || number.isBlank() || month.isBlank() || year.isBlank() -> requiredFields
-                    !isValidCardNumber(number) -> invalidCard
-                    expiryMonth !in 1..12 || expiryYear == null ||
-                        YearMonth.of(expiryYear, expiryMonth!!).isBefore(now) -> invalidExpiry
-                    else -> null
-                }
-                if (error == null) onSave(name, number, expiryMonth!!, expiryYear!!)
-            }) { Text(stringResource(R.string.passwords_save)) }
+            TextButton(
+                onClick = {
+                    val expiryMonth = month.toIntOrNull()
+                    val expiryYear = year.toIntOrNull()
+                    error = when {
+                        name.isBlank() || number.isBlank() || month.isBlank() || year.isBlank() -> requiredFields
+                        !isValidCardNumber(number) -> invalidCard
+                        expiryMonth !in 1..12 || expiryYear == null ||
+                            YearMonth.of(expiryYear, expiryMonth!!).isBefore(now) -> invalidExpiry
+                        else -> null
+                    }
+                    if (error == null) onSave(name, number, expiryMonth!!, expiryYear!!)
+                },
+                miuixText = stringResource(R.string.passwords_save),
+                primary = true,
+            ) {}
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.passwords_cancel)) } },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                miuixText = stringResource(R.string.passwords_cancel),
+            ) {}
+        },
     )
 }
 
@@ -462,8 +651,10 @@ private fun AddAddressDialog(onDismiss: () -> Unit, onSave: (AddressForm) -> Uni
     val requiredFields = stringResource(R.string.secure_required_fields)
 
     AlertDialog(
+        show = true,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.saved_addresses_add)) },
+        miuixTitle = stringResource(R.string.saved_addresses_add),
+        renderTextContentInMiuix = true,
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -477,19 +668,28 @@ private fun AddAddressDialog(onDismiss: () -> Unit, onSave: (AddressForm) -> Uni
                 AddressField(country, { country = it }, R.string.saved_addresses_country)
                 AddressField(phone, { phone = it }, R.string.saved_addresses_phone, KeyboardType.Phone)
                 AddressField(email, { email = it }, R.string.saved_addresses_email, KeyboardType.Email)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(it, color = HyperDanger, fontSize = 13.sp) }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (name.isBlank() || street.isBlank() || city.isBlank() || country.isBlank()) {
-                    error = requiredFields
-                } else {
-                    onSave(AddressForm(name, street, city, region, postalCode, country, phone, email))
-                }
-            }) { Text(stringResource(R.string.passwords_save)) }
+            TextButton(
+                onClick = {
+                    if (name.isBlank() || street.isBlank() || city.isBlank() || country.isBlank()) {
+                        error = requiredFields
+                    } else {
+                        onSave(AddressForm(name, street, city, region, postalCode, country, phone, email))
+                    }
+                },
+                miuixText = stringResource(R.string.passwords_save),
+                primary = true,
+            ) {}
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.passwords_cancel)) } },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                miuixText = stringResource(R.string.passwords_cancel),
+            ) {}
+        },
     )
 }
 
@@ -500,10 +700,10 @@ private fun AddressField(
     label: Int,
     keyboardType: KeyboardType = KeyboardType.Text,
 ) {
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(stringResource(label)) },
+        label = stringResource(label),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
@@ -511,93 +711,90 @@ private fun AddressField(
 }
 
 @Composable
-private fun SecureScreenScaffold(title: String, content: @Composable () -> Unit) {
-    val scrollState = rememberScrollState()
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ScreenHeader(title = title, scrollableState = scrollState)
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) { content() }
-    }
-}
-
-@Composable
 private fun SecureStatusHeader(title: String, description: String, count: Int) {
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Text(description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            stringResource(R.string.secure_items_count, count),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
+    val colors = MiuixTheme.colorScheme
+    HyperCard(horizontalMargin = 0.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                HyperTagPill(
+                    text = stringResource(R.string.secure_items_count, count),
+                    tint = colors.primary,
+                )
+            }
+            Text(
+                text = description,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                color = colors.onBackgroundVariant,
+            )
+        }
     }
 }
 
 @Composable
 private fun StateMessage(state: SecureDataUiState) {
     if (state.loading) {
-        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        TeakLoadingRow(verticalPadding = 20.dp)
     }
     state.error?.let {
         Text(
-            stringResource(R.string.secure_storage_error),
-            modifier = Modifier.padding(horizontal = 20.dp),
-            color = MaterialTheme.colorScheme.error,
+            text = stringResource(R.string.secure_storage_error),
+            fontSize = 13.5.sp,
+            color = HyperDanger,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         )
     }
 }
 
 @Composable
 private fun SecureEmptyState(title: String, description: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val colors = MiuixTheme.colorScheme
+    HyperCard(horizontalMargin = 0.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = title,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+            )
+            Text(
+                text = description,
+                fontSize = 13.5.sp,
+                color = colors.onBackgroundVariant,
+            )
         }
-    }
-}
-
-@Composable
-private fun SecureItemCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) { Box(Modifier.padding(16.dp)) { content() } }
-}
-
-@Composable
-private fun SectionTitle(title: String) {
-    Column(Modifier.padding(top = 10.dp)) {
-        Text(
-            title.uppercase(),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
     }
 }
 
 @Composable
 private fun ConfirmDeleteDialog(title: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
+        show = true,
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(stringResource(R.string.secure_delete_irreversible)) },
+        miuixTitle = title,
+        miuixSummary = stringResource(R.string.secure_delete_irreversible),
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.passwords_delete), color = MaterialTheme.colorScheme.error)
-            }
+            TextButton(
+                onClick = onConfirm,
+                miuixText = stringResource(R.string.passwords_delete),
+                destructive = true,
+            ) {}
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.passwords_cancel)) } },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                miuixText = stringResource(R.string.passwords_cancel),
+            ) {}
+        },
     )
 }

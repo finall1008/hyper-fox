@@ -1,16 +1,31 @@
 package org.midorinext.android.ui.browser.menu
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,55 +35,49 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import com.aritxonly.teak.common.modal.MiuixBottomSheet
+import com.aritxonly.teak.common.modal.SheetHeight
 import org.midorinext.android.R
 import org.midorinext.android.ui.nav.NavDestination
-import org.midorinext.android.ui.theme.MidoriDialogSystemBars
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val MenuCardShape = TeakContinuousCornerShape(24.dp)
+
 @Composable
 internal fun BrowserMenuSheet(
     onDismissRequest: () -> Unit,
+    show: Boolean = true,
     navigation: @Composable ((dismiss: () -> Unit) -> Unit)? = null,
     content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    var dismissing by remember { mutableStateOf(false) }
-    val dismiss = {
-        if (!dismissing) {
-            dismissing = true
-            scope.launch {
-                try {
-                    sheetState.hide()
-                    if (!sheetState.isVisible) onDismissRequest()
-                } finally {
-                    dismissing = false
-                }
-            }
-        }
-        Unit
-    }
-    ModalBottomSheet(
+    val dismiss = { onDismissRequest() }
+
+    MiuixBottomSheet(
+        show = show,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        sheetHeight = SheetHeight.MEDIUM,
+        contentFadeHeight = 8.dp,
         modifier = Modifier.testTag("browser_menu_sheet"),
-    ) {
-        MidoriDialogSystemBars()
-        Column(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .8f)
-            .testTag("browser_menu_content")) {
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(padding)
+                .testTag("browser_menu_content"),
+        ) {
             navigation?.invoke(dismiss)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 8.dp, end = 8.dp, bottom = 16.dp),
+                    .padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 content(dismiss)
@@ -89,6 +98,7 @@ internal fun BrowserMenuMainContent(
     moreOptions: @Composable () -> Unit = {},
     account: @Composable () -> Unit = {},
 ) {
+    val colors = MiuixTheme.colorScheme
     BrowserMenuGroup {
         pageActions()
         BrowserMenuRow(
@@ -102,7 +112,14 @@ internal fun BrowserMenuMainContent(
             icon = R.drawable.icons_menu_extensions,
             onClick = { onNavigate(NavDestination.Extensions) },
             trailing = if (extensionCount > 0) {
-                { Text(extensionCount.toString(), style = MaterialTheme.typography.bodyMedium) }
+                {
+                    Text(
+                        text = extensionCount.toString(),
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                }
             } else null,
             modifier = Modifier.testTag("browser_menu_extensions"),
         )
@@ -133,9 +150,13 @@ internal fun BrowserMenuMainContent(
 
 @Composable
 internal fun BrowserMenuGroup(content: @Composable ColumnScope.() -> Unit) {
+    val colors = MiuixTheme.colorScheme
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MenuCardShape)
+            .background(colors.dividerLine.copy(alpha = 0.45f)),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         content()
     }
@@ -151,7 +172,8 @@ internal fun BrowserMenuRow(
     enabled: Boolean = true,
     checked: Boolean? = null,
 ) {
-    val contentColor = MaterialTheme.colorScheme.onSurface
+    val colors = MiuixTheme.colorScheme
+    val contentColor = colors.onSurface
     val interaction = if (checked == null) {
         Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
     } else {
@@ -160,23 +182,30 @@ internal fun BrowserMenuRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .background(colors.surfaceContainer)
             .then(interaction)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor.copy(alpha = if (enabled) 1f else .38f)) {
+        CompositionLocalProvider(LocalContentColor provides contentColor.copy(alpha = if (enabled) 1f else 0.38f)) {
             if (icon != null) {
                 Icon(
                     painterResource(icon),
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f),
+                    modifier = Modifier.size(22.dp),
+                    tint = colors.onSurfaceVariantSummary.copy(alpha = if (enabled) 1f else 0.38f),
                 )
             }
-            Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = text,
+                modifier = Modifier.weight(1f),
+                fontSize = 15.5.sp,
+                color = contentColor.copy(alpha = if (enabled) 1f else 0.38f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             trailing?.invoke()
         }
     }
@@ -192,13 +221,17 @@ private fun BrowserMenuLibrary(onNavigate: (NavDestination) -> Unit) {
 @Composable
 internal fun BrowserMenuActionGrid(content: @Composable RowScope.(range: IntRange) -> Unit) {
     val largeText = LocalDensity.current.fontScale >= 1.3f || LocalConfiguration.current.screenWidthDp < 360
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         val ranges = if (largeText) listOf(0..1, 2..3) else listOf(0..3)
         ranges.forEach { range ->
             Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) { content(range) }
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                content(range)
+            }
         }
     }
 }
@@ -222,41 +255,92 @@ internal fun RowScope.BrowserMenuAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     Column(
-        modifier = Modifier.weight(1f).fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .background(colors.surfaceContainer)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 4.dp, vertical = 12.dp)
+            .heightIn(min = 74.dp)
+            .padding(horizontal = 6.dp, vertical = 12.dp)
             .testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
     ) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f))
-        Text(label, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceVariant.copy(alpha = if (enabled) 0.85f else 0.4f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = colors.onSurface.copy(alpha = if (enabled) 1f else 0.36f),
+            )
+        }
+        Text(
+            text = label,
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = colors.onSurface.copy(alpha = if (enabled) 0.92f else 0.36f),
+        )
     }
 }
 
 @Composable
 private fun DefaultBrowserBanner(onClick: () -> Unit, onDismiss: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MenuCardShape)
+            .background(colors.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 24.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.onboarding_default_title), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.menu_default_browser_description), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(TeakContinuousCornerShape(12.dp))
+                .background(colors.primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.icons_internet),
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(22.dp),
+            )
         }
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(48.dp))
-        IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.Top)) {
-            Icon(painterResource(R.drawable.icons_close), contentDescription = stringResource(R.string.menu_dismiss_default_prompt))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = stringResource(R.string.hyperfox_b_menu_default_browser_title),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.hyperfox_b_menu_default_browser_desc),
+                fontSize = 12.5.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+        }
+        IconButton(onClick = onDismiss) {
+            Icon(
+                painterResource(R.drawable.icons_close),
+                contentDescription = stringResource(R.string.menu_dismiss_default_prompt),
+                tint = colors.onSurfaceVariantSummary,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

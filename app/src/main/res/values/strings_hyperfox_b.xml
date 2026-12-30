@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hyperfox_b_brand_name">HyperFox</string>
+    <string name="hyperfox_b_home_search_hint">Search or enter address</string>
+    <string name="hyperfox_b_home_private_badge">Private Browsing</string>
+    <string name="hyperfox_b_home_private_title">Browse privately</string>
+    <string name="hyperfox_b_home_private_desc">HyperFox clears your browsing history, cookies, and temporary site data automatically when you close all private tabs.</string>
+    <string name="hyperfox_b_home_private_switch_normal">Switch to normal browsing</string>
+
+    <string name="hyperfox_b_sync_title">Firefox Account</string>
+    <string name="hyperfox_b_sync_sign_in_prompt">Sign in to sync tabs, bookmarks &amp; history</string>
+    <string name="hyperfox_b_sync_syncing">Syncing…</string>
+    <string name="hyperfox_b_sync_needs_reauth">Reconnect required</string>
+    <string name="hyperfox_b_sync_connected">Sync enabled</string>
+    <string name="hyperfox_b_sync_connected_devices">%1$d devices</string>
+    <string name="hyperfox_b_menu_default_browser_title">Set HyperFox as default</string>
+    <string name="hyperfox_b_menu_default_browser_desc">Open links directly in HyperFox with built-in tracking protection.</string>
+    <string name="hyperfox_b_translation_title">Translate page</string>
+    <string name="hyperfox_b_translation_desc">On-device translation keeps your browsing private. Language models download only when needed.</string>
+
+    <string name="hyperfox_b_find_placeholder">Find in page</string>
+    <string name="hyperfox_b_find_previous">Previous match</string>
+    <string name="hyperfox_b_find_next">Next match</string>
+    <string name="hyperfox_b_find_close">Close find bar</string>
+
+    <string name="hyperfox_b_tabs_title_normal">Tabs</string>
+    <string name="hyperfox_b_tabs_title_private">Private Tabs</string>
+    <string name="hyperfox_b_tabs_title_synced">Synced Tabs</string>
+    <string name="hyperfox_b_tabs_segment_normal">Tabs</string>
+    <string name="hyperfox_b_tabs_segment_private">Private</string>
+    <string name="hyperfox_b_tabs_segment_synced">Synced</string>
+    <string name="hyperfox_b_tabs_count_subtitle">%1$d open</string>
+    <string name="hyperfox_b_tabs_synced_sign_in_title">Sync your tabs across devices</string>
+    <string name="hyperfox_b_tabs_synced_sign_in_desc">Sign in with your Firefox Account to access open tabs from your desktop and other devices.</string>
+    <string name="hyperfox_b_tabs_synced_sign_in_action">Sign in to Firefox</string>
+    <string name="hyperfox_b_tabs_synced_manage_action">Sync settings</string>
+    <string name="hyperfox_b_tabs_synced_refresh">Refresh synced tabs</string>
+    <string name="hyperfox_b_tabs_synced_empty_title">No synced tabs yet</string>
+    <string name="hyperfox_b_tabs_synced_empty_desc">Open tabs on your other signed-in devices will appear here after syncing.</string>
+    <string name="hyperfox_b_tabs_synced_device_desktop">Desktop</string>
+    <string name="hyperfox_b_tabs_synced_device_tablet">Tablet</string>
+    <string name="hyperfox_b_tabs_synced_device_mobile">Mobile</string>
+    <string name="hyperfox_b_tabs_synced_device_tabs">%1$d tabs</string>
+    <string name="hyperfox_b_tabs_synced_reauth_title">Firefox Account needs attention</string>
+    <string name="hyperfox_b_tabs_synced_reauth_desc">Sign in again to resume syncing tabs from your other devices.</string>
+    <string name="hyperfox_b_tabs_synced_just_now">Synced recently</string>
+
+    <string name="hyperfox_b_onboarding_skip">Skip</string>
+    <string name="hyperfox_b_onboarding_step">Step %1$d of %2$d</string>
+    <string name="hyperfox_b_onboarding_welcome_title">Welcome to HyperFox</string>
+    <string name="hyperfox_b_onboarding_welcome_subtitle">Gecko engine with liquid-glass navigation and built-in tracking protection.</string>
+    <string name="hyperfox_b_onboarding_toolbar_section">Address bar position</string>
+    <string name="hyperfox_b_onboarding_toolbar_top_desc">Classic top bar</string>
+    <string name="hyperfox_b_onboarding_toolbar_bottom_desc">Easy one-handed reach</string>
+    <string name="hyperfox_b_onboarding_setup_title">Search &amp; Protection</string>
+    <string name="hyperfox_b_onboarding_setup_subtitle">Choose your default search engine and tracking protection level.</string>
+    <string name="hyperfox_b_onboarding_search_section">Default search engine</string>
+    <string name="hyperfox_b_onboarding_protection_section">Tracking &amp; ad protection</string>
+    <string name="hyperfox_b_onboarding_next">Continue</string>
+    <string name="hyperfox_b_onboarding_start">Start browsing</string>
+
+    <string name="hyperfox_b_suggest_section_results">Suggestions</string>
+    <string name="hyperfox_b_suggest_section_clipboard">From clipboard</string>
+    <string name="hyperfox_b_suggest_section_tabs">Open tabs</string>
+    <string name="hyperfox_b_suggest_section_history">Bookmarks &amp; history</string>
+</resources>

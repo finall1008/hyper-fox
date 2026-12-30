@@ -1,5 +1,7 @@
 package org.midorinext.android.ui.browser.menu
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,18 +12,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,19 +28,35 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import com.aritxonly.teak.common.modal.MiuixBottomSheet
+import com.aritxonly.teak.common.modal.SheetHeight
+import com.aritxonly.teak.common.modal.TeakAnchoredGlassMenu
+import com.kyant.shapes.Capsule
 import mozilla.components.concept.engine.translate.Language
 import org.midorinext.android.R
 import org.midorinext.android.ui.browser.BrowserScreenViewModel.TranslationSheetState
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val TranslationCardShape = TeakContinuousCornerShape(22.dp)
 
 /**
- * A confirmation-first translation flow. The page and the selected language pair remain visible
- * until the user explicitly starts the on-device translation.
+ * Confirmation-first translation sheet using HyperOS 4 MiuixBottomSheet and Miuix controls.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TranslationSheet(
     state: TranslationSheetState,
@@ -54,11 +67,15 @@ fun TranslationSheet(
     onUpdateNeverTranslateSource: (Boolean) -> Unit,
     onUpdateNeverTranslateSite: (Boolean) -> Unit,
     onTranslate: (fromLanguage: String, toLanguage: String) -> Unit,
+    show: Boolean = true,
 ) {
     var selectedSource by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTarget by rememberSaveable { mutableStateOf<String?>(null) }
     var showQuickSettings by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(show) {
+        if (!show) showQuickSettings = false
+    }
     LaunchedEffect(state.sourceLanguage, state.sourceLanguages) {
         if (selectedSource !in state.sourceLanguages.map { it.code }) {
             selectedSource = state.sourceLanguage?.takeIf { code ->
@@ -78,97 +95,144 @@ fun TranslationSheet(
         !selectedSource.isNullOrBlank() &&
         !selectedTarget.isNullOrBlank() &&
         !sameLanguage(selectedSource, selectedTarget)
+    val colors = MiuixTheme.colorScheme
 
-    ModalBottomSheet(onDismissRequest = onDismissRequest) {
+    MiuixBottomSheet(
+        show = show,
+        title = stringResource(
+            if (showQuickSettings) R.string.browser_translation_quick_title
+            else R.string.hyperfox_b_translation_title,
+        ),
+        startAction = if (showQuickSettings) {
+            {
+                IconButton(onClick = { showQuickSettings = false }) {
+                    Icon(
+                        painter = painterResource(R.drawable.icons_arrow_backward),
+                        contentDescription = stringResource(R.string.browser_translation_sheet_back),
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        } else null,
+        endAction = if (!showQuickSettings) {
+            {
+                IconButton(onClick = { showQuickSettings = true }) {
+                    Icon(
+                        painter = painterResource(R.drawable.icons_settings),
+                        contentDescription = stringResource(R.string.browser_translation_sheet_settings),
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        } else null,
+        onDismissRequest = onDismissRequest,
+        sheetHeight = SheetHeight.MEDIUM,
+        contentFadeHeight = 8.dp,
+    ) { padding ->
         if (showQuickSettings) {
             QuickTranslationSettings(
                 state = state,
-                onBack = { showQuickSettings = false },
                 onUpdateOfferTranslation = onUpdateOfferTranslation,
                 onUpdateAlwaysTranslateSource = onUpdateAlwaysTranslateSource,
                 onUpdateNeverTranslateSource = onUpdateNeverTranslateSource,
                 onUpdateNeverTranslateSite = onUpdateNeverTranslateSite,
-                onOpenSettings = onOpenSettings
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.browser_translation_sheet_title),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
+                    text = stringResource(R.string.hyperfox_b_translation_desc),
+                    fontSize = 13.5.sp,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
-                IconButton(
-                    onClick = { showQuickSettings = true },
-                    modifier = Modifier.size(40.dp)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(TranslationCardShape)
+                        .background(colors.surfaceContainer)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.icons_settings),
-                        contentDescription = stringResource(R.string.browser_translation_sheet_settings)
+                    TranslationLanguagePicker(
+                        label = stringResource(R.string.browser_translation_sheet_from),
+                        selectedCode = selectedSource,
+                        languages = state.sourceLanguages,
+                        onSelected = { selectedSource = it },
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.dividerLine)
+                    TranslationLanguagePicker(
+                        label = stringResource(R.string.browser_translation_sheet_to),
+                        selectedCode = selectedTarget,
+                        languages = state.targetLanguages,
+                        onSelected = { selectedTarget = it },
                     )
                 }
-            }
-            Text(
-                text = stringResource(R.string.browser_translation_sheet_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
 
-            TranslationLanguagePicker(
-                label = stringResource(R.string.browser_translation_sheet_from),
-                selectedCode = selectedSource,
-                languages = state.sourceLanguages,
-                onSelected = { selectedSource = it }
-            )
-            TranslationLanguagePicker(
-                label = stringResource(R.string.browser_translation_sheet_to),
-                selectedCode = selectedTarget,
-                languages = state.targetLanguages,
-                onSelected = { selectedTarget = it }
-            )
-
-            if (!canTranslate) {
-                Text(
-                    text = stringResource(R.string.browser_translation_sheet_unavailable),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = onDismissRequest,
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
+                if (!canTranslate) {
                     Text(
-                        text = stringResource(R.string.browser_translation_sheet_not_now),
-                        style = MaterialTheme.typography.labelLarge
+                        text = stringResource(R.string.browser_translation_sheet_unavailable),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 6.dp),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    enabled = canTranslate,
-                    modifier = Modifier.heightIn(min = 44.dp),
-                    onClick = {
-                        onTranslate(selectedSource.orEmpty(), selectedTarget.orEmpty())
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    MiuixButton(
+                        onClick = onDismissRequest,
+                        modifier = Modifier.weight(1f),
+                        colors = MiuixButtonDefaults.buttonColors(
+                            color = colors.surfaceVariant,
+                            contentColor = colors.onSurface,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.browser_translation_sheet_not_now),
+                            color = colors.onSurface,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
-                ) {
-                    Text(
-                        text = stringResource(R.string.browser_translate_page),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    MiuixButton(
+                        enabled = canTranslate,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onTranslate(selectedSource.orEmpty(), selectedTarget.orEmpty()) },
+                        colors = MiuixButtonDefaults.buttonColorsPrimary(
+                            color = colors.primary,
+                            disabledColor = colors.primary.copy(alpha = 0.4f),
+                            contentColor = colors.onPrimary,
+                            disabledContentColor = colors.onPrimary.copy(alpha = 0.7f),
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.browser_translate_page),
+                            color = if (canTranslate) colors.onPrimary else colors.onPrimary.copy(alpha = 0.7f),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
-            }
             }
         }
     }
@@ -177,68 +241,66 @@ fun TranslationSheet(
 @Composable
 private fun QuickTranslationSettings(
     state: TranslationSheetState,
-    onBack: () -> Unit,
     onUpdateOfferTranslation: (Boolean) -> Unit,
     onUpdateAlwaysTranslateSource: (Boolean) -> Unit,
     onUpdateNeverTranslateSource: (Boolean) -> Unit,
     onUpdateNeverTranslateSite: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val colors = MiuixTheme.colorScheme
     val sourceName = state.sourceLanguages.firstOrNull { it.code == state.sourceLanguage }
         ?.localizedDisplayName ?: state.sourceLanguage
         ?: stringResource(R.string.browser_translation_sheet_detecting)
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    painter = painterResource(R.drawable.icons_arrow_backward),
-                    contentDescription = stringResource(R.string.browser_translation_sheet_back)
-                )
-            }
-            Text(
-                text = stringResource(R.string.browser_translation_quick_title),
-                modifier = Modifier.padding(start = 8.dp),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TranslationCardShape)
+                .background(colors.surfaceContainer),
+        ) {
+            QuickTranslationToggle(
+                label = stringResource(R.string.browser_translation_quick_offer),
+                checked = state.offerTranslation,
+                onCheckedChange = onUpdateOfferTranslation,
+            )
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = colors.dividerLine)
+            QuickTranslationToggle(
+                label = stringResource(R.string.browser_translation_quick_always_source, sourceName),
+                checked = state.alwaysTranslateSource,
+                onCheckedChange = onUpdateAlwaysTranslateSource,
+            )
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = colors.dividerLine)
+            QuickTranslationToggle(
+                label = stringResource(R.string.browser_translation_quick_never_source, sourceName),
+                checked = state.neverTranslateSource,
+                onCheckedChange = onUpdateNeverTranslateSource,
+            )
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = colors.dividerLine)
+            QuickTranslationToggle(
+                label = stringResource(R.string.browser_translation_quick_never_site),
+                checked = state.neverTranslateSite,
+                onCheckedChange = onUpdateNeverTranslateSite,
             )
         }
-        QuickTranslationToggle(
-            label = stringResource(R.string.browser_translation_quick_offer),
-            checked = state.offerTranslation,
-            onCheckedChange = onUpdateOfferTranslation
-        )
-        HorizontalDivider()
-        QuickTranslationToggle(
-            label = stringResource(R.string.browser_translation_quick_always_source, sourceName),
-            checked = state.alwaysTranslateSource,
-            onCheckedChange = onUpdateAlwaysTranslateSource
-        )
-        QuickTranslationToggle(
-            label = stringResource(R.string.browser_translation_quick_never_source, sourceName),
-            checked = state.neverTranslateSource,
-            onCheckedChange = onUpdateNeverTranslateSource
-        )
-        HorizontalDivider()
-        QuickTranslationToggle(
-            label = stringResource(R.string.browser_translation_quick_never_site),
-            checked = state.neverTranslateSite,
-            onCheckedChange = onUpdateNeverTranslateSite
-        )
-        HorizontalDivider()
-        TextButton(
+
+        MiuixButton(
             onClick = onOpenSettings,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+            modifier = Modifier.fillMaxWidth(),
+            colors = MiuixButtonDefaults.buttonColors(
+                color = colors.surfaceContainer,
+                contentColor = colors.primary,
+            ),
         ) {
             Text(
                 text = stringResource(R.string.browser_translation_quick_full_settings),
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodyLarge
+                color = colors.primary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
             )
         }
     }
@@ -250,17 +312,22 @@ private fun QuickTranslationToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge
+            fontSize = 15.sp,
+            color = colors.onSurface,
         )
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        MiuixSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -271,42 +338,92 @@ private fun TranslationLanguagePicker(
     languages: List<Language>,
     onSelected: (String) -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
+    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
     val selectedLanguage = languages.firstOrNull { it.code == selectedCode }
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        Box {
-            TextButton(
-                enabled = languages.isNotEmpty(),
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = colors.onSurface,
+        )
+        Box(
+            modifier = Modifier.onGloballyPositioned { anchorBounds = it.boundsInWindow() },
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(Capsule())
+                    .background(colors.surfaceVariant)
+                    .clickable(enabled = languages.isNotEmpty(), role = Role.Button) { expanded = true }
+                    .heightIn(min = 36.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = selectedLanguage?.localizedDisplayName ?: selectedCode
                         ?: stringResource(R.string.browser_translation_sheet_detecting),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text("⌄", style = MaterialTheme.typography.labelLarge)
+                Icon(
+                    painter = painterResource(R.drawable.icons_chevron_down_small),
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.size(10.dp),
+                )
             }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier.heightIn(max = 280.dp)
-            ) {
-                languages.forEach { language ->
-                    DropdownMenuItem(
-                        text = { Text(language.localizedDisplayName ?: language.code) },
-                        onClick = {
+        }
+    }
+
+    TeakAnchoredGlassMenu(
+        visible = expanded,
+        onDismiss = { expanded = false },
+        anchorInWindow = anchorBounds,
+        minWidth = 200.dp,
+        maxHeight = 320.dp,
+    ) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            languages.forEach { language ->
+                val isSelected = language.code == selectedCode
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
                             onSelected(language.code)
                             expanded = false
                         }
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = language.localizedDisplayName ?: language.code,
+                        fontSize = 14.5.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) colors.primary else colors.onSurface,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (isSelected) {
+                        Icon(
+                            painter = painterResource(R.drawable.icons_check),
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }
-        HorizontalDivider()
     }
 }
 

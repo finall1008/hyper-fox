@@ -1,219 +1,408 @@
 package org.midorinext.android.ui.extensions
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
 import android.content.Intent
 import android.net.Uri
 import android.text.Html
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.lazy.LazyColumn
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.teak.common.chrome.TeakLoadingIndicator
+import com.aritxonly.teak.common.chrome.TeakLoadingRow
+import com.aritxonly.teak.common.chrome.TeakTopGlassButton
+import com.aritxonly.teak.common.settings.TeakSettingsCard
+import com.aritxonly.teak.common.settings.TeakSettingsSwitchRow
+import kotlinx.coroutines.delay
 import mozilla.components.feature.addons.Addon
 import mozilla.components.feature.addons.ui.translateName
 import mozilla.components.feature.addons.ui.translateSummary
 import org.midorinext.android.R
-import org.midorinext.android.ui.widgets.ScreenHeader
+import org.midorinext.android.ui.theme.HyperDanger
+import org.midorinext.android.ui.theme.HyperSuccess
+import org.midorinext.android.ui.widgets.EmptyPagePlaceholder
+import org.midorinext.android.ui.widgets.HyperCard
+import org.midorinext.android.ui.widgets.HyperListPage
+import org.midorinext.android.ui.widgets.HyperPrimaryButton
+import org.midorinext.android.ui.widgets.HyperSearchInput
+import org.midorinext.android.ui.widgets.HyperSecondaryButton
+import org.midorinext.android.ui.widgets.HyperSectionLabel
+import org.midorinext.android.ui.widgets.HyperTagPill
+import org.midorinext.android.ui.widgets.rememberHyperBackAction
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val LocalXpiMimeTypes = arrayOf(
+    "application/x-xpinstall",
+    "application/zip",
+    "application/octet-stream",
+)
 
 @Composable
 fun ExtensionListScreen(
     onClose: () -> Unit,
     onAddonClick: (String) -> Unit = {},
-    viewModel: ExtensionViewModel = hiltViewModel()
+    viewModel: ExtensionViewModel = hiltViewModel(),
 ) {
     val addons by viewModel.addons.collectAsStateWithLifecycle()
     val addonsLoading by viewModel.addonsLoading.collectAsStateWithLifecycle()
     val addonsError by viewModel.addonsError.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val installSuccess by viewModel.installSuccess.collectAsStateWithLifecycle()
     val installingAddonId by viewModel.installingAddonId.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val searchLoading by viewModel.searchLoading.collectAsStateWithLifecycle()
+    val searchError by viewModel.searchError.collectAsStateWithLifecycle()
+
     val lazyListState = rememberLazyListState()
     val context = LocalContext.current
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val colors = MiuixTheme.colorScheme
+    val backAction = rememberHyperBackAction()
 
-    val filteredAddons = remember(addons, searchQuery, context) {
-        val query = searchQuery.trim()
-        if (query.isBlank()) {
-            addons
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var includeDesktopCompatible by rememberSaveable { mutableStateOf(false) }
+
+    val xpiPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.installFromLocalUri(context, uri)
+        }
+    }
+
+    val installSuccessText = stringResource(R.string.hyperfox_ext_install_success)
+    LaunchedEffect(installSuccess) {
+        if (installSuccess) {
+            Toast.makeText(context, installSuccessText, Toast.LENGTH_SHORT).show()
+            viewModel.clearInstallSuccess()
+        }
+    }
+
+    LaunchedEffect(searchQuery, includeDesktopCompatible) {
+        val trimmed = searchQuery.trim()
+        if (trimmed.isEmpty()) {
+            viewModel.clearSearch()
         } else {
-            addons.filter { addon ->
-                addon.translateName(context).contains(query, ignoreCase = true) ||
-                    stripHtml(addon.translateSummary(context)).contains(query, ignoreCase = true)
+            delay(300L)
+            viewModel.searchAddons(trimmed, includeDesktopCompatible)
+        }
+    }
+
+    val installedAddons = remember(addons) { addons.filter { it.isInstalled() } }
+    val recommendedAddons = remember(addons) { addons.filter { !it.isInstalled() } }
+    val isSearching = searchQuery.trim().isNotEmpty()
+    val localInstalledMatches = remember(installedAddons, searchQuery, context) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) {
+            emptyList()
+        } else {
+            installedAddons.filter { addon ->
+                addon.translateName(context).contains(q, ignoreCase = true) ||
+                    stripHtml(addon.translateSummary(context)).contains(q, ignoreCase = true)
             }
         }
     }
-    val installedAddons = remember(filteredAddons) { filteredAddons.filter { it.isInstalled() } }
-    val recommendedAddons = remember(filteredAddons) { filteredAddons.filter { !it.isInstalled() } }
     val errorText = error?.let { stringResource(it.messageRes) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .testTag("extension_list")
+    HyperListPage(
+        title = stringResource(R.string.extensions_title),
+        subtitle = if (installedAddons.isNotEmpty()) {
+            "${stringResource(R.string.extensions_installed)} · ${installedAddons.size}"
+        } else {
+            null
+        },
+        onBack = backAction,
+        listState = lazyListState,
+        verticalSpacing = 10.dp,
+        modifier = Modifier.testTag("extension_list"),
+        actions = {
+            TeakTopGlassButton(
+                onClick = { xpiPickerLauncher.launch(LocalXpiMimeTypes) },
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icons_folder_add),
+                    contentDescription = stringResource(R.string.hyperfox_ext_install_local_xpi),
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        },
     ) {
-        ScreenHeader(
-            title = stringResource(R.string.extensions_title),
-            scrollableState = lazyListState
-        )
-
-        if (errorText != null) {
-            Snackbar(
-                modifier = Modifier.padding(16.dp),
-                action = {
-                    TextButton(onClick = { viewModel.clearError() }) {
-                        Text(text = "OK")
+        if (isLoading) {
+            item(key = "local_installing") {
+                HyperCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TeakLoadingIndicator(size = 20.dp)
+                        Text(
+                            text = stringResource(R.string.hyperfox_ext_installing_local),
+                            fontSize = 14.5.sp,
+                            color = colors.onSurface,
+                        )
                     }
                 }
-            ) {
-                Text(text = errorText)
             }
         }
 
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .testTag("extension_search"),
-            placeholder = { Text(stringResource(R.string.extensions_search_hint)) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        )
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            when {
-                addonsLoading && addons.isEmpty() -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center).testTag("extension_list_loading"),
-                        horizontalAlignment = Alignment.CenterHorizontally
+        if (errorText != null) {
+            item(key = "ext_error_banner") {
+                HyperCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(16.dp))
                         Text(
-                            text = stringResource(R.string.extensions_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            text = errorText,
+                            fontSize = 13.5.sp,
+                            color = HyperDanger,
+                            modifier = Modifier.weight(1f),
+                        )
+                        HyperSecondaryButton(
+                            text = stringResource(R.string.ok),
+                            onClick = { viewModel.clearError() },
                         )
                     }
                 }
+            }
+        }
+
+        item(key = "ext_search_controls") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                HyperSearchInput(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onSearch = {
+                        val trimmed = searchQuery.trim()
+                        if (trimmed.isNotEmpty()) {
+                            viewModel.searchAddons(trimmed, includeDesktopCompatible)
+                        }
+                    },
+                    placeholder = stringResource(R.string.hyperfox_ext_search_placeholder),
+                    modifier = Modifier.testTag("extension_search"),
+                )
+                TeakSettingsCard {
+                    TeakSettingsSwitchRow(
+                        title = stringResource(R.string.hyperfox_ext_include_desktop),
+                        description = stringResource(R.string.hyperfox_ext_include_desktop_desc),
+                        checked = includeDesktopCompatible,
+                        onCheckedChange = { includeDesktopCompatible = it },
+                    )
+                }
+            }
+        }
+
+        if (isSearching) {
+            if (localInstalledMatches.isNotEmpty()) {
+                item(key = "search_installed_header") {
+                    HyperSectionLabel(
+                        text = stringResource(R.string.extensions_installed),
+                        trailing = "${localInstalledMatches.size}",
+                    )
+                }
+                items(localInstalledMatches, key = { "search_installed_${it.id}" }) { addon ->
+                    AddonCardRow(
+                        addon = addon,
+                        isInstalling = installingAddonId == addon.id,
+                        onClick = { onAddonClick(addon.id) },
+                    )
+                }
+            }
+
+            item(key = "search_remote_header") {
+                HyperSectionLabel(
+                    text = stringResource(R.string.hyperfox_ext_search_results),
+                    trailing = if (!searchLoading && searchResults.isNotEmpty()) "${searchResults.size}" else null,
+                )
+            }
+
+            when {
+                searchLoading -> {
+                    item(key = "search_loading") {
+                        TeakLoadingRow(label = stringResource(R.string.hyperfox_ext_searching))
+                    }
+                }
+                searchError != null -> {
+                    item(key = "search_error") {
+                        HyperCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.hyperfox_ext_search_error, searchError.orEmpty()),
+                                    fontSize = 14.sp,
+                                    color = HyperDanger,
+                                )
+                                HyperPrimaryButton(
+                                    text = stringResource(R.string.extensions_retry),
+                                    onClick = {
+                                        viewModel.searchAddons(searchQuery.trim(), includeDesktopCompatible)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                searchResults.isEmpty() -> {
+                    item(key = "search_empty") {
+                        EmptyPagePlaceholder(
+                            icon = R.drawable.icons_search,
+                            title = stringResource(R.string.extensions_search_empty),
+                            subtitle = stringResource(R.string.hyperfox_ext_include_desktop_desc),
+                        )
+                    }
+                }
+                else -> {
+                    val installedIds = installedAddons.mapTo(hashSetOf()) { it.id }
+                    items(searchResults, key = { "amo_${it.id}" }) { addon ->
+                        AddonCardRow(
+                            addon = addon,
+                            isInstalling = installingAddonId == addon.id,
+                            forceInstalledBadge = addon.id in installedIds,
+                            onClick = { onAddonClick(addon.id) },
+                        )
+                    }
+                }
+            }
+        } else {
+            when {
+                addonsLoading && addons.isEmpty() -> {
+                    item(key = "addons_loading") {
+                        Box(modifier = Modifier.testTag("extension_list_loading")) {
+                            TeakLoadingRow(label = stringResource(R.string.extensions_loading))
+                        }
+                    }
+                }
                 addonsError != null && addons.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.icons_extension),
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.extensions_load_error),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = { viewModel.loadAddons(allowCache = false) }) {
-                            Text(stringResource(R.string.extensions_retry))
+                    item(key = "addons_load_error") {
+                        HyperCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.icons_extension),
+                                    contentDescription = null,
+                                    tint = colors.onBackgroundVariant,
+                                    modifier = Modifier.size(44.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.extensions_load_error),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.onSurface,
+                                )
+                                HyperPrimaryButton(
+                                    text = stringResource(R.string.extensions_retry),
+                                    onClick = { viewModel.loadAddons(allowCache = false) },
+                                )
+                            }
                         }
                     }
                 }
                 else -> {
-                    LazyColumn(state = lazyListState) {
-                        if (filteredAddons.isEmpty() && searchQuery.isNotBlank()) {
-                            item(key = "search_empty") {
-                                Text(
-                                    text = stringResource(R.string.extensions_search_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 32.dp, vertical = 32.dp)
-                                )
-                            }
+                    if (addonsLoading) {
+                        item(key = "addons_refreshing") {
+                            TeakLoadingRow(verticalPadding = 12.dp, label = null)
                         }
-
-                        // Installed section
-                        if (installedAddons.isNotEmpty()) {
-                            item(key = "header_installed") {
-                                SectionHeader(
-                                    title = stringResource(R.string.extensions_installed),
-                                    count = installedAddons.size
-                                )
-                            }
-                            items(installedAddons, key = { "installed_${it.id}" }) { addon ->
-                                AddonRow(
-                                    addon = addon,
-                                    isInstalling = installingAddonId == addon.id,
-                                    onClick = { onAddonClick(addon.id) }
-                                )
-                            }
-                        }
-
-                        // Recommended section
-                        if (recommendedAddons.isNotEmpty()) {
-                            item(key = "header_recommended") {
-                                SectionHeader(
-                                    title = stringResource(R.string.extensions_recommended),
-                                    count = recommendedAddons.size
-                                )
-                            }
-                            items(recommendedAddons, key = { "recommended_${it.id}" }) { addon ->
-                                AddonRow(
-                                    addon = addon,
-                                    isInstalling = installingAddonId == addon.id,
-                                    onClick = { onAddonClick(addon.id) }
-                                )
-                            }
-                        }
-
-                        // More Extensions button
-                        item {
-                            MoreExtensionsButton()
-                        }
-
-                        // Bottom spacing
-                        item { Spacer(Modifier.height(16.dp)) }
                     }
 
-                    // Pull-to-refresh indicator at top when refreshing with existing data
-                    if (addonsLoading && addons.isNotEmpty()) {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.TopCenter)
-                        )
+                    if (installedAddons.isNotEmpty()) {
+                        item(key = "header_installed") {
+                            HyperSectionLabel(
+                                text = stringResource(R.string.extensions_installed),
+                                trailing = "${installedAddons.size}",
+                            )
+                        }
+                        items(installedAddons, key = { "installed_${it.id}" }) { addon ->
+                            AddonCardRow(
+                                addon = addon,
+                                isInstalling = installingAddonId == addon.id,
+                                onClick = { onAddonClick(addon.id) },
+                            )
+                        }
                     }
+
+                    if (recommendedAddons.isNotEmpty()) {
+                        item(key = "header_recommended") {
+                            HyperSectionLabel(
+                                text = stringResource(R.string.extensions_recommended),
+                                trailing = "${recommendedAddons.size}",
+                            )
+                        }
+                        items(recommendedAddons, key = { "recommended_${it.id}" }) { addon ->
+                            AddonCardRow(
+                                addon = addon,
+                                isInstalling = installingAddonId == addon.id,
+                                onClick = { onAddonClick(addon.id) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "ext_bottom_actions") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HyperSecondaryButton(
+                        text = stringResource(R.string.hyperfox_ext_install_local_xpi),
+                        leadingIcon = R.drawable.icons_folder_add,
+                        onClick = { xpiPickerLauncher.launch(LocalXpiMimeTypes) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    HyperSecondaryButton(
+                        text = stringResource(R.string.extensions_more),
+                        leadingIcon = R.drawable.icons_open,
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://addons.mozilla.org/en-US/android/"))
+                            context.startActivity(intent)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -221,78 +410,70 @@ fun ExtensionListScreen(
 }
 
 @Composable
-private fun SectionHeader(title: String, count: Int) {
-    Text(
-        text = "$title ($count)",
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-    )
-}
-
-@Composable
-private fun AddonRow(
+private fun AddonCardRow(
     addon: Addon,
     isInstalling: Boolean,
-    onClick: () -> Unit
+    forceInstalledBadge: Boolean = false,
+    onClick: () -> Unit,
 ) {
-    val name = addon.translateName(LocalContext.current)
-    val summary = stripHtml(addon.translateSummary(LocalContext.current))
+    val context = LocalContext.current
+    val colors = MiuixTheme.colorScheme
+    val name = addon.translateName(context)
+    val summary = stripHtml(addon.translateSummary(context))
+    val installed = addon.isInstalled() || forceInstalledBadge
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .testTag("extension_addon:${addon.id}")
-            .clickable(enabled = !isInstalling) { onClick() }
+    HyperCard(
+        modifier = Modifier.testTag("extension_addon:${addon.id}"),
+        onClick = if (!isInstalling) onClick else null,
+        insideMargin = PaddingValues(14.dp),
     ) {
         Row(
-            modifier = Modifier
-                .padding(12.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Addon icon
             AddonIcon(
                 iconUrl = addon.iconUrl,
                 installedIcon = addon.provideIcon(),
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-                cornerRadius = 8.dp,
-                fallbackIconSize = 32.dp
+                modifier = Modifier.size(46.dp),
+                cornerRadius = 12.dp,
+                fallbackIconSize = 26.dp,
             )
 
             Spacer(Modifier.width(12.dp))
 
-            // Info
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
                 Text(
                     text = name,
-                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (summary.isNotBlank()) {
                     Text(
                         text = summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = colors.onBackgroundVariant,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                // Rating
                 val rating = addon.rating
                 if (rating != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         RatingStars(rating = rating.average)
-                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = "(${rating.reviews})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 11.5.sp,
+                            color = colors.onBackgroundVariant,
                         )
                     }
                 }
@@ -300,21 +481,13 @@ private fun AddonRow(
 
             Spacer(Modifier.width(8.dp))
 
-            // Status badge
             if (isInstalling) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            } else if (addon.isInstalled()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = stringResource(R.string.extensions_installed_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+                TeakLoadingIndicator(size = 20.dp)
+            } else if (installed) {
+                HyperTagPill(
+                    text = stringResource(R.string.extensions_installed_label),
+                    tint = HyperSuccess,
+                )
             }
         }
     }
@@ -322,19 +495,20 @@ private fun AddonRow(
 
 @Composable
 fun RatingStars(rating: Float, modifier: Modifier = Modifier) {
+    val colors = MiuixTheme.colorScheme
     Row(modifier = modifier) {
         val fullStars = rating.toInt()
         val hasHalf = (rating - fullStars) >= 0.5f
         repeat(5) { index ->
             val tint = when {
-                index < fullStars -> MaterialTheme.colorScheme.primary
-                index == fullStars && hasHalf -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                index < fullStars -> colors.primary
+                index == fullStars && hasHalf -> colors.primary.copy(alpha = 0.5f)
+                else -> colors.onBackgroundVariant.copy(alpha = 0.3f)
             }
             Text(
                 text = "★",
                 color = tint,
-                style = MaterialTheme.typography.labelSmall
+                fontSize = 12.sp,
             )
         }
     }
@@ -346,21 +520,4 @@ internal fun stripHtml(html: String): String {
     return Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT)
         .toString()
         .trim()
-}
-
-@Composable
-private fun MoreExtensionsButton() {
-    val context = LocalContext.current
-
-    Button(
-        onClick = {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://addons.mozilla.org/en-US/android/"))
-            context.startActivity(intent)
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Text(stringResource(R.string.extensions_more))
-    }
 }

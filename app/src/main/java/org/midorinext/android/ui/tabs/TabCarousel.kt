@@ -3,8 +3,8 @@ package org.midorinext.android.ui.tabs
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,8 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,16 +45,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import mozilla.components.browser.icons.BrowserIcons
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.thumbnails.storage.ThumbnailStorage
 import org.midorinext.android.R
 import org.midorinext.android.newtab.isNativeHomeUrl
 import org.midorinext.android.ui.animation.reduceMotionRequested
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
 /** The item order is shared with [SmartTabsState.selectedItemIndex]: groups, active, inactive. */
@@ -92,6 +95,7 @@ fun TabCarousel(
 ) {
     val count = groups.size + tabs.size + inactiveTabs.size
     if (count == 0) return
+    val colors = MiuixTheme.colorScheme
     val reduceMotion = reduceMotionRequested()
     val scope = rememberCoroutineScope()
     var navigationJob by remember { mutableStateOf<Job?>(null) }
@@ -112,12 +116,17 @@ fun TabCarousel(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .padding(bottom = 100.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            // Keep the next page visible on phones and avoid oversized screenshots on tablets.
-            val cardWidth = (maxWidth * 0.70f).coerceAtMost(360.dp)
+            val cardWidth = (maxWidth * 0.72f).coerceAtMost(360.dp)
             val sidePadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp)
-            val previewHeight = (cardWidth / 0.62f)
+            val previewHeight = (cardWidth / 0.64f)
                 .coerceAtMost((maxHeight - 80.dp).coerceAtLeast(0.dp))
             val pageModifier = Modifier.width(cardWidth)
             fun pageMotion(key: String) = pageModifier.graphicsLayer {
@@ -125,7 +134,7 @@ fun TabCarousel(
                 val item = layout.visibleItemsInfo.firstOrNull { it.key == key }
                 val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
                 val distance = if (reduceMotion || item == null) 0f
-                    else (abs(item.offset + item.size / 2f - center) / item.size).coerceIn(0f, 1f)
+                else (abs(item.offset + item.size / 2f - center) / item.size).coerceIn(0f, 1f)
                 scaleX = 1f - distance * 0.08f
                 scaleY = scaleX
                 alpha = 1f - distance * 0.18f
@@ -135,7 +144,7 @@ fun TabCarousel(
                 val index = groups.indexOfFirst { it.id == expandedGroupId }
                 if (index >= 0) {
                     if (reduceMotion) state.scrollToItem(index) else state.animateScrollToItem(index)
-                    androidx.compose.runtime.withFrameNanos { }
+                    withFrameNanos { }
                     val layout = state.layoutInfo
                     val item = layout.visibleItemsInfo.firstOrNull { it.key == "carousel-group-$expandedGroupId" }
                     if (item != null) {
@@ -147,21 +156,26 @@ fun TabCarousel(
 
             LazyRow(
                 state = state,
-                modifier = Modifier.fillMaxSize().testTag("tabs_carousel"),
-                contentPadding = PaddingValues(horizontal = sidePadding, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("tabs_carousel"),
+                contentPadding = PaddingValues(horizontal = sidePadding, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 userScrollEnabled = draggingTabId == null,
                 flingBehavior = rememberSnapFlingBehavior(
                     lazyListState = state,
-                    snapPosition = SnapPosition.Center
-                )
+                    snapPosition = SnapPosition.Center,
+                ),
             ) {
                 items(groups, key = { "carousel-group-${it.id}" }, contentType = { "group" }) { group ->
                     if (groupContent != null) {
                         val width = if (group.id == expandedGroupId) maxWidth * 0.90f else cardWidth
-                        groupContent(group, (if (reduceMotion) Modifier else Modifier.animateItem()).width(width),
-                            if (group.id == expandedGroupId) (previewHeight - 68.dp).coerceAtLeast(96.dp) else previewHeight)
+                        groupContent(
+                            group,
+                            (if (reduceMotion) Modifier else Modifier.animateItem()).width(width),
+                            if (group.id == expandedGroupId) (previewHeight - 68.dp).coerceAtLeast(96.dp) else previewHeight,
+                        )
                     } else TabGroupCard(
                         group = group,
                         selected = group.tabs.any { it.id == selectedTabId },
@@ -174,15 +188,18 @@ fun TabCarousel(
                         onBoundsChanged = { bounds -> onGroupBoundsChanged(group.id, bounds) },
                         modifier = (if (reduceMotion) Modifier else Modifier.animateItem())
                             .then(pageMotion("carousel-group-${group.id}")),
-                        previewHeight = previewHeight
+                        previewHeight = previewHeight,
                     )
                 }
-                // Separate intervals preserve stable keys without copying the entire tab list.
                 for ((prefix, section) in listOf("active" to tabs, "inactive" to inactiveTabs)) {
                     items(section, key = { "carousel-$prefix-${it.id}" }, contentType = { "tab" }) { tab ->
                         if (tabContent != null) {
-                            tabContent(tab, (if (reduceMotion) Modifier else Modifier.animateItem())
-                                .then(pageMotion("carousel-$prefix-${tab.id}")), previewHeight)
+                            tabContent(
+                                tab,
+                                (if (reduceMotion) Modifier else Modifier.animateItem())
+                                    .then(pageMotion("carousel-$prefix-${tab.id}")),
+                                previewHeight,
+                            )
                         } else TabCard(
                             tab = tab,
                             selected = tab.id == selectedTabId,
@@ -202,7 +219,7 @@ fun TabCarousel(
                             previewHeight = previewHeight,
                             dismissVertically = true,
                             modifier = (if (reduceMotion) Modifier else Modifier.animateItem())
-                                .then(pageMotion("carousel-$prefix-${tab.id}"))
+                                .then(pageMotion("carousel-$prefix-${tab.id}")),
                         )
                     }
                 }
@@ -219,22 +236,22 @@ fun TabCarousel(
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
         ) {
             Text(
                 text = stringResource(
                     R.string.browser_tab_carousel_position,
                     (centeredIndex + 1).coerceIn(1, count),
-                    count
+                    count,
                 ),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontSize = 12.sp,
+                color = colors.onSurfaceVariantSummary,
             )
             if (centeredIndex >= groups.size + tabs.size && inactiveTabs.isNotEmpty()) {
                 Text(
                     text = stringResource(R.string.browser_inactive_tabs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontSize = 12.sp,
+                    color = colors.onSurfaceVariantSummary,
                 )
             }
         }
@@ -256,37 +273,46 @@ private fun CarouselPreviews(
         if (reduceMotion) stripState.scrollToItem(centeredIndex)
         else stripState.animateScrollToItem(centeredIndex)
     }
-    val shape = RoundedCornerShape(6.dp)
-    val colors = MaterialTheme.colorScheme
+    val shape = TeakContinuousCornerShape(10.dp)
+    val colors = MiuixTheme.colorScheme
     fun previewModifier(index: Int, description: String, tag: String) = Modifier
         .size(48.dp, 64.dp)
         .testTag(tag)
-        .clip(RoundedCornerShape(8.dp))
+        .clip(TeakContinuousCornerShape(12.dp))
         .semantics { contentDescription = description }
         .selectable(selected = index == centeredIndex, role = Role.Tab, onClick = { onNavigate(index) })
         .padding(horizontal = 6.dp, vertical = 8.dp)
-        .border(if (index == centeredIndex) 2.dp else 1.dp,
-            if (index == centeredIndex) colors.primary else colors.outlineVariant, shape)
+        .border(
+            if (index == centeredIndex) 2.dp else 0.8.dp,
+            if (index == centeredIndex) colors.primary else colors.dividerLine,
+            shape,
+        )
         .padding(2.dp)
         .clip(shape)
-        .background(colors.surfaceVariant)
+        .background(colors.surfaceContainer)
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         LazyRow(
             state = stripState,
-            modifier = Modifier.fillMaxWidth().testTag("tabs_carousel_previews"),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("tabs_carousel_previews"),
             contentPadding = PaddingValues(horizontal = ((maxWidth - 48.dp) / 2).coerceAtLeast(0.dp)),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             itemsIndexed(groups, key = { _, group -> "preview-group-${group.id}" }, contentType = { _, _ -> "group" }) { index, group ->
-                TabGroupPreview(group, thumbnailStorage,
-                    previewModifier(index, group.name, "tabs_carousel_preview_group:${group.id}"))
+                TabGroupPreview(
+                    group,
+                    thumbnailStorage,
+                    previewModifier(index, group.name, "tabs_carousel_preview_group:${group.id}"),
+                )
             }
             for ((prefix, section) in listOf("active" to tabs, "inactive" to inactiveTabs)) {
                 val offset = groups.size + if (prefix == "inactive") tabs.size else 0
                 itemsIndexed(section, key = { _, tab -> "preview-$prefix-${tab.id}" }, contentType = { _, _ -> "tab" }) { index, tab ->
                     val title = when {
-                        tab.content.private && (tab.content.url.isBlank() || isNativeHomeUrl(tab.content.url)) -> stringResource(R.string.browser_new_tab_private)
+                        tab.content.private && (tab.content.url.isBlank() || isNativeHomeUrl(tab.content.url)) ->
+                            stringResource(R.string.browser_new_tab_private)
                         isNativeHomeUrl(tab.content.url) -> stringResource(R.string.browser_new_tab)
                         else -> tab.content.title.ifBlank { tab.content.url }
                     }

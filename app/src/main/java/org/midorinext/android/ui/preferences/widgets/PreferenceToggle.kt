@@ -2,12 +2,12 @@ package org.midorinext.android.ui.preferences.widgets
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import com.aritxonly.teak.common.settings.TeakSettingsSwitchRow
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Switch
 
 @Composable
 fun PreferenceToggle(
@@ -16,12 +16,30 @@ fun PreferenceToggle(
     value: Boolean,
     onValueChange: (Boolean) -> Unit,
     @DrawableRes leadingIcon: Int? = null,
+    modifier: Modifier = Modifier,
 ) {
-    PreferenceRow(
-        label = label,
-        modifier = Modifier.toggleable(value = value, role = Role.Switch, onValueChange = onValueChange),
-        description = description?.let { stringResource(id = it) },
-        leadingIcon = leadingIcon,
-        trailing = { Switch(checked = value, onCheckedChange = null) },
-    )
+    val titleText = stringResource(label)
+    val summaryText = description?.let { stringResource(it) }
+    if (leadingIcon == null) {
+        TeakSettingsSwitchRow(
+            title = titleText,
+            description = summaryText.orEmpty(),
+            checked = value,
+            onCheckedChange = onValueChange,
+        )
+    } else {
+        BasicComponent(
+            title = titleText,
+            summary = summaryText,
+            startAction = { PreferenceLeadingBadge(leadingIcon) },
+            endActions = {
+                Switch(
+                    checked = value,
+                    onCheckedChange = onValueChange,
+                )
+            },
+            onClick = { onValueChange(!value) },
+            modifier = modifier,
+        )
+    }
 }

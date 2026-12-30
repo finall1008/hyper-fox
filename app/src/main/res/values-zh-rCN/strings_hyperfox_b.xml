@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hyperfox_b_brand_name">HyperFox</string>
+    <string name="hyperfox_b_home_search_hint">搜索或输入网址</string>
+    <string name="hyperfox_b_home_private_badge">无痕浏览</string>
+    <string name="hyperfox_b_home_private_title">无痕隐私浏览</string>
+    <string name="hyperfox_b_home_private_desc">关闭全部无痕标签页后，HyperFox 会自动清除本次浏览记录、Cookie 与站点临时数据。</string>
+    <string name="hyperfox_b_home_private_switch_normal">切回正常浏览</string>
+
+    <string name="hyperfox_b_sync_title">Firefox 账号</string>
+    <string name="hyperfox_b_sync_sign_in_prompt">登录以同步标签页、书签与历史记录</string>
+    <string name="hyperfox_b_sync_syncing">正在同步…</string>
+    <string name="hyperfox_b_sync_needs_reauth">需要重新验证登录</string>
+    <string name="hyperfox_b_sync_connected">已开启同步</string>
+    <string name="hyperfox_b_sync_connected_devices">%1$d 台设备</string>
+    <string name="hyperfox_b_menu_default_browser_title">设为默认浏览器</string>
+    <string name="hyperfox_b_menu_default_browser_desc">使用 HyperFox 直接打开网页链接，默认开启追踪防护。</string>
+    <string name="hyperfox_b_translation_title">翻译网页</string>
+    <string name="hyperfox_b_translation_desc">端侧本地翻译保护网页隐私，语言模型仅在需要时下载。</string>
+
+    <string name="hyperfox_b_find_placeholder">页内查找</string>
+    <string name="hyperfox_b_find_previous">上一个匹配</string>
+    <string name="hyperfox_b_find_next">下一个匹配</string>
+    <string name="hyperfox_b_find_close">关闭页内查找</string>
+
+    <string name="hyperfox_b_tabs_title_normal">标签页</string>
+    <string name="hyperfox_b_tabs_title_private">无痕标签页</string>
+    <string name="hyperfox_b_tabs_title_synced">已同步标签页</string>
+    <string name="hyperfox_b_tabs_segment_normal">普通</string>
+    <string name="hyperfox_b_tabs_segment_private">无痕</string>
+    <string name="hyperfox_b_tabs_segment_synced">已同步</string>
+    <string name="hyperfox_b_tabs_count_subtitle">共 %1$d 个标签页</string>
+    <string name="hyperfox_b_tabs_synced_sign_in_title">跨设备同步标签页</string>
+    <string name="hyperfox_b_tabs_synced_sign_in_desc">登录 Firefox 账号后，可随时查看并打开电脑和其他设备上的标签页。</string>
+    <string name="hyperfox_b_tabs_synced_sign_in_action">登录 Firefox 账号</string>
+    <string name="hyperfox_b_tabs_synced_manage_action">同步设置</string>
+    <string name="hyperfox_b_tabs_synced_refresh">刷新已同步标签页</string>
+    <string name="hyperfox_b_tabs_synced_empty_title">暂无已同步标签页</string>
+    <string name="hyperfox_b_tabs_synced_empty_desc">其他登录同一账号的设备打开网页并完成同步后，将在此处显示。</string>
+    <string name="hyperfox_b_tabs_synced_device_desktop">电脑</string>
+    <string name="hyperfox_b_tabs_synced_device_tablet">平板</string>
+    <string name="hyperfox_b_tabs_synced_device_mobile">手机</string>
+    <string name="hyperfox_b_tabs_synced_device_tabs">%1$d 个标签</string>
+    <string name="hyperfox_b_tabs_synced_reauth_title">账号连接需要重新验证</string>
+    <string name="hyperfox_b_tabs_synced_reauth_desc">请重新登录验证以恢复跨设备标签页同步。</string>
+    <string name="hyperfox_b_tabs_synced_just_now">最近已同步</string>
+
+    <string name="hyperfox_b_onboarding_skip">跳过</string>
+    <string name="hyperfox_b_onboarding_step">第 %1$d / %2$d 步</string>
+    <string name="hyperfox_b_onboarding_welcome_title">欢迎使用 HyperFox</string>
+    <string name="hyperfox_b_onboarding_welcome_subtitle">Gecko 内核驱动，融合液态玻璃导航与原生隐私防护。</string>
+    <string name="hyperfox_b_onboarding_toolbar_section">地址栏位置</string>
+    <string name="hyperfox_b_onboarding_toolbar_top_desc">经典顶部布局</string>
+    <string name="hyperfox_b_onboarding_toolbar_bottom_desc">更易单手触达</string>
+    <string name="hyperfox_b_onboarding_setup_title">搜索与隐私防护</string>
+    <string name="hyperfox_b_onboarding_setup_subtitle">选择默认搜索引擎与追踪拦截档位，随时可在设置中调整。</string>
+    <string name="hyperfox_b_onboarding_search_section">默认搜索引擎</string>
+    <string name="hyperfox_b_onboarding_protection_section">追踪与广告拦截</string>
+    <string name="hyperfox_b_onboarding_next">继续</string>
+    <string name="hyperfox_b_onboarding_start">开始浏览</string>
+
+    <string name="hyperfox_b_suggest_section_results">建议</string>
+    <string name="hyperfox_b_suggest_section_clipboard">剪贴板</string>
+    <string name="hyperfox_b_suggest_section_tabs">已打开的标签页</string>
+    <string name="hyperfox_b_suggest_section_history">书签与历史</string>
+</resources>

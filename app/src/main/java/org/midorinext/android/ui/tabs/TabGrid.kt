@@ -1,7 +1,7 @@
 package org.midorinext.android.ui.tabs
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -13,14 +13,35 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,22 +51,28 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import mozilla.components.browser.state.state.TabSessionState
-import mozilla.components.browser.thumbnails.storage.ThumbnailStorage
-import org.midorinext.android.R
-import org.midorinext.android.newtab.isNativeHomeUrl
-import org.midorinext.android.ext.toCleanHost
-import org.midorinext.android.ui.widgets.MidoriIconOnBackground
-import org.midorinext.android.ui.animation.reduceMotionRequested
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
 import mozilla.components.browser.icons.BrowserIcons
 import mozilla.components.browser.icons.compose.Loader
 import mozilla.components.browser.icons.compose.Placeholder
 import mozilla.components.browser.icons.compose.WithIcon
+import mozilla.components.browser.state.state.TabSessionState
+import mozilla.components.browser.thumbnails.storage.ThumbnailStorage
+import org.midorinext.android.R
+import org.midorinext.android.ext.toCleanHost
+import org.midorinext.android.newtab.isNativeHomeUrl
+import org.midorinext.android.ui.animation.reduceMotionRequested
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val TabCardShape = TeakContinuousCornerShape(22.dp)
+private val TabPreviewShape = TeakContinuousCornerShape(16.dp)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -61,19 +88,32 @@ fun TabGrid(
     selectionMode: Boolean = false,
     selectedTabIds: Set<String> = emptySet(),
     onTabSelectionChange: (String) -> Unit = {},
-    onTabLongPressed: (TabSessionState) -> Unit = {}
+    onTabLongPressed: (TabSessionState) -> Unit = {},
+    topPadding: Dp = 12.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val animationsEnabled = !reduceMotionRequested()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyVerticalGrid(
         state = state,
-        columns = GridCells.Adaptive(minSize = 150.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        columns = GridCells.Adaptive(minSize = 152.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = topPadding,
+            bottom = navBarBottom + 116.dp,
+        ),
         modifier = modifier
             .testTag("tabs_grid")
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .fillMaxWidth(),
     ) {
+        if (header != null) {
+            item(key = "tabs_page_header", contentType = "page_header", span = { GridItemSpan(maxLineSpan) }) {
+                header()
+            }
+        }
         items(
             items = tabs,
             key = { it.id },
@@ -89,12 +129,13 @@ fun TabGrid(
                 selectionMode = selectionMode,
                 isSelectedForGrouping = tab.id in selectedTabIds,
                 onLongPressed = onTabLongPressed,
-                modifier = if (animationsEnabled) Modifier.animateItem() else Modifier
+                modifier = if (animationsEnabled) Modifier.animateItem() else Modifier,
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TabCard(
     tab: TabSessionState,
@@ -118,14 +159,15 @@ fun TabCard(
     onDragCancelled: () -> Unit = {},
     previewHeight: Dp? = null,
     dismissVertically: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
+    val colors = MiuixTheme.colorScheme
     val dismissal = rememberTabDismissal(tab.id) { onDeleted(tab) }
     val animationsEnabled = !reduceMotionRequested()
     val interactionSource = remember(tab.id) { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.985f else 1f,
+        targetValue = if (pressed) 0.975f else 1f,
         animationSpec = if (animationsEnabled) tween(100) else snap(),
         label = "tab press",
     )
@@ -139,116 +181,150 @@ fun TabCard(
     }
     val highlighted = if (selectionMode) isSelectedForGrouping else selected
     val surfaceColor by animateColorAsState(
-        if (highlighted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
-        tween(if (animationsEnabled) 140 else 0), label = "tab surface",
+        targetValue = if (highlighted) colors.surfaceContainerHigh else colors.surfaceContainer,
+        animationSpec = tween(if (animationsEnabled) 140 else 0),
+        label = "tab surface",
     )
     val borderColor by animateColorAsState(
-        if (highlighted || isDropTarget) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        tween(if (animationsEnabled) 140 else 0), label = "tab outline",
+        targetValue = if (highlighted || isDropTarget) colors.primary else colors.dividerLine,
+        animationSpec = tween(if (animationsEnabled) 140 else 0),
+        label = "tab outline",
     )
-    val shape = RoundedCornerShape(16.dp)
 
-    Column(modifier = modifier
-        .testTag("tab_card:${tab.id}")
-        .fillMaxWidth()
-        .graphicsLayer {
-            val progress = dismissal.progress.value
-            scaleX = pressScale * (if (isDropTarget) 0.94f else 1f) * (1f - 0.06f * progress)
-            scaleY = scaleX
-            val offset = dismissal.dragOffset
-            if (dismissVertically) {
-                translationY = offset + if (animationsEnabled) (-size.height - offset) * progress else 0f
-            } else {
-                translationX = offset + if (animationsEnabled) ((if (offset < 0) -size.width else size.width) - offset) * progress else 0f
+    Column(
+        modifier = modifier
+            .testTag("tab_card:${tab.id}")
+            .fillMaxWidth()
+            .graphicsLayer {
+                val progress = dismissal.progress.value
+                scaleX = pressScale * (if (isDropTarget) 0.94f else 1f) * (1f - 0.06f * progress)
+                scaleY = scaleX
+                val offset = dismissal.dragOffset
+                if (dismissVertically) {
+                    translationY = offset + if (animationsEnabled) (-size.height - offset) * progress else 0f
+                } else {
+                    translationX = offset + if (animationsEnabled) {
+                        ((if (offset < 0) -size.width else size.width) - offset) * progress
+                    } else 0f
+                }
+                alpha = (1f - progress) * if (isBeingDragged) 0f else 1f
             }
-            alpha = (1f - progress) * if (isBeingDragged) 0f else 1f
-        }
-        .tabSwipeToDismiss(dismissal, enabled = !selectionMode && !isBeingDragged && !dismissal.requested, vertical = dismissVertically)
-        .semantics { this.selected = highlighted }
-        .border(
-            width = if (highlighted || isDropTarget) 2.dp else 1.dp,
-            color = borderColor,
-            shape = shape
-        )
-        .clip(shape)
-        .then(
-            if (dragEnabled) {
-                // Drag and selection must share the same long-press stream. A combinedClickable
-                // long-click consumes it before the drag detector can receive movement.
-                Modifier.clickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    enabled = !dismissal.requested,
-                    onClick = { onSelected(tab) },
-                )
-            } else {
-                Modifier.combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    enabled = !dismissal.requested,
-                    onClick = { onSelected(tab) },
-                    onLongClick = { onLongPressed(tab) }
-                )
-            }
-        )
-        .then(
-            if (dragEnabled && !dragGestureAtParent) {
-                Modifier.tabDragGestures(
-                    id = tab.id,
-                    onStart = { onDragStarted(tab) },
-                    onPosition = onDragPositionChanged,
-                    onEnd = onDragFinished,
-                    onCancel = onDragCancelled,
-                )
-            } else {
-                Modifier
-            }
-        )
-        .background(surfaceColor)
+            .tabSwipeToDismiss(
+                dismissal,
+                enabled = !selectionMode && !isBeingDragged && !dismissal.requested,
+                vertical = dismissVertically,
+            )
+            .semantics { this.selected = highlighted }
+            .border(
+                width = if (highlighted || isDropTarget) 2.dp else 0.8.dp,
+                color = borderColor,
+                shape = TabCardShape,
+            )
+            .clip(TabCardShape)
+            .then(
+                if (dragEnabled) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        enabled = !dismissal.requested,
+                        onClick = { onSelected(tab) },
+                    )
+                } else {
+                    Modifier.combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        enabled = !dismissal.requested,
+                        onClick = { onSelected(tab) },
+                        onLongClick = { onLongPressed(tab) },
+                    )
+                },
+            )
+            .then(
+                if (dragEnabled && !dragGestureAtParent) {
+                    Modifier.tabDragGestures(
+                        id = tab.id,
+                        onStart = { onDragStarted(tab) },
+                        onPosition = onDragPositionChanged,
+                        onEnd = onDragFinished,
+                        onCancel = onDragCancelled,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .background(surfaceColor),
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface)
-        {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp),
             ) {
-                Box(modifier = Modifier
-                    .padding(start = 10.dp)
-                    .size(18.dp)
+                Box(
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .size(18.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (isPrivateBrowsingHome) {
-                        Icon(painterResource(R.drawable.icons_privacy_mask), null, tint = MaterialTheme.colorScheme.primary)
-                    } else if (isNativeHome) {
-                        MidoriIconOnBackground(shape = RoundedCornerShape(4.dp))
-                    } else {
-                        tab.content.icon?.let {
-                            Image(bitmap = it.asImageBitmap(), contentDescription = null)
-                        } ?: browserIcons.Loader(url = tab.content.url, isPrivate = tab.content.private) {
-                            WithIcon {
-                                Image(painter = it.painter, contentDescription = null)
-                            }
-                            Placeholder {
-                                Image(painter = painterResource(id = R.drawable.icons_internet), contentDescription = null)
+                    when {
+                        isPrivateBrowsingHome -> {
+                            Icon(
+                                painterResource(R.drawable.icons_privacy_mask),
+                                null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                        isNativeHome -> {
+                            Icon(
+                                painterResource(R.drawable.icons_home),
+                                null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                        else -> {
+                            tab.content.icon?.let {
+                                Image(bitmap = it.asImageBitmap(), contentDescription = null)
+                            } ?: browserIcons.Loader(url = tab.content.url, isPrivate = tab.content.private) {
+                                WithIcon {
+                                    Image(painter = it.painter, contentDescription = null)
+                                }
+                                Placeholder {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.icons_internet),
+                                        contentDescription = null,
+                                        tint = colors.onSurfaceVariantSummary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 7.dp),
+                ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.labelLarge,
+                        fontSize = 13.sp,
+                        fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+                        color = colors.onSurface,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (domain.isNotBlank()) {
                         Text(
                             text = domain,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            color = colors.onSurfaceVariantSummary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -257,40 +333,38 @@ fun TabCard(
                 } else if (groupId != null) {
                     IconButton(
                         onClick = { onRemoveFromGroup(groupId, tab.id) },
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             painterResource(id = R.drawable.icons_folder),
-                            contentDescription = stringResource(R.string.browser_remove_tab_from_group)
+                            contentDescription = stringResource(R.string.browser_remove_tab_from_group),
+                            tint = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 } else {
                     IconButton(
                         onClick = dismissal::dismiss,
                         enabled = !dismissal.requested,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             painterResource(id = R.drawable.icons_close),
                             contentDescription = stringResource(R.string.tab_tray_close_tab),
+                            tint = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
             }
-            Box(modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp, start = 4.dp, end = 4.dp)
-                .then(previewHeight?.let { Modifier.height(it) } ?: Modifier.aspectRatio(0.76f))
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 4.dp,
-                        topEnd = 4.dp,
-                        bottomStart = 12.dp,
-                        bottomEnd = 12.dp
-                    )
-                )
-                .background(MaterialTheme.colorScheme.surface),
-                propagateMinConstraints = true
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp, start = 6.dp, end = 6.dp)
+                    .then(previewHeight?.let { Modifier.height(it) } ?: Modifier.aspectRatio(0.76f))
+                    .clip(TabPreviewShape)
+                    .background(colors.background),
+                propagateMinConstraints = true,
             ) {
                 TabPreview(tab, thumbnailStorage, Modifier.fillMaxSize())
             }

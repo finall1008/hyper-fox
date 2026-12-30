@@ -1,12 +1,12 @@
 package org.midorinext.android.ui.browser.toolbar
 
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,45 +21,56 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import com.aritxonly.teak.common.modal.AlertDialog as TeakAlertDialog
+import com.aritxonly.teak.common.modal.TextButton as TeakTextButton
 import org.midorinext.android.R
 import org.midorinext.android.ext.activity
 import org.midorinext.android.ext.selectedLocale
-import org.midorinext.android.ui.widgets.SearchEngineIcon
 import org.midorinext.android.ui.preferences.searchEngineName
+import org.midorinext.android.ui.widgets.SearchEngineIcon
 import org.midorinext.android.usecases.SearchEngines
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ToolbarInput(
@@ -70,8 +81,10 @@ fun ToolbarInput(
     trailingContent: (@Composable () -> Unit)? = null,
     onMidoriIconClicked: () -> Unit = {},
     fieldHeight: Dp = AddressBarHeight,
+    useGlassBackground: Boolean = false,
 ) {
-    val localStyle = MaterialTheme.typography.bodyLarge
+    val miuixColors = MiuixTheme.colorScheme
+    val localStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp)
     val mergedStyle = localStyle.merge(TextStyle(color = LocalContentColor.current))
 
     val focusManager = LocalFocusManager.current
@@ -114,34 +127,44 @@ fun ToolbarInput(
     val decorationBox: @Composable (@Composable () -> Unit) -> Unit = { innerTextField ->
         ToolbarDecorator(
             state = toolbarState,
-            hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            hintColor = miuixColors.onSurfaceVariantSummary,
             fieldHeight = fieldHeight,
+            useGlassBackground = useGlassBackground,
             innerTextField = innerTextField,
             trailingIcons = {
                 if (toolbarState.hasFocus) {
                     if (toolbarState.text.text.isNotEmpty()) {
                         IconButton(
                             onClick = { toolbarState.updateTextFromUser("") },
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(44.dp),
                         ) {
                             Icon(
                                 painterResource(id = R.drawable.icons_close_circled),
                                 contentDescription = "Clear",
-                                modifier = Modifier.size(24.dp),
+                                tint = miuixColors.onSurfaceVariantSummary,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     } else if (voiceSearchEnabled) {
-                        IconButton(onClick = {
-                            try {
-                                voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, context.selectedLocale().toLanguageTag())
-                                })
-                            } catch (_: ActivityNotFoundException) {
-                                showVoiceUnavailable = true
-                            }
-                        }) {
-                            Icon(painterResource(R.drawable.icons_mic), contentDescription = stringResource(R.string.settings_voice_search))
+                        IconButton(
+                            onClick = {
+                                try {
+                                    voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, context.selectedLocale().toLanguageTag())
+                                    })
+                                } catch (_: ActivityNotFoundException) {
+                                    showVoiceUnavailable = true
+                                }
+                            },
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.icons_mic),
+                                contentDescription = stringResource(R.string.settings_voice_search),
+                                tint = miuixColors.onSurfaceVariantSummary,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 } else {
@@ -149,9 +172,10 @@ fun ToolbarInput(
                 }
             },
             leadingContent = leadingContent,
-            onMidoriIconClicked = onMidoriIconClicked
+            onMidoriIconClicked = onMidoriIconClicked,
         )
     }
+
     if (toolbarState.hasFocus) {
         BasicTextField(
             value = toolbarState.text,
@@ -163,11 +187,11 @@ fun ToolbarInput(
                     toolbarState.updateFocus(false)
                     focusManager.clearFocus()
                     activity?.forceHideKeyboard()
-                }
+                },
             ),
             singleLine = true,
             textStyle = mergedStyle,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            cursorBrush = SolidColor(miuixColors.primary),
             modifier = modifier.focusRequester(focusRequester),
             decorationBox = decorationBox,
         )
@@ -186,22 +210,26 @@ fun ToolbarInput(
             }
         }
     }
-    if (showVoiceUnavailable) {
-        AlertDialog(
-            onDismissRequest = { showVoiceUnavailable = false },
-            title = { Text(stringResource(R.string.settings_voice_search)) },
-            text = { Text(stringResource(R.string.settings_voice_search_unavailable)) },
-            confirmButton = {
-                TextButton(onClick = { showVoiceUnavailable = false }) { Text(stringResource(android.R.string.ok)) }
-            },
-        )
-    }
+
+    TeakAlertDialog(
+        show = showVoiceUnavailable,
+        onDismissRequest = { showVoiceUnavailable = false },
+        miuixTitle = stringResource(R.string.settings_voice_search),
+        miuixSummary = stringResource(R.string.settings_voice_search_unavailable),
+        confirmButton = {
+            TeakTextButton(
+                onClick = { showVoiceUnavailable = false },
+                miuixText = stringResource(android.R.string.ok),
+                primary = true,
+                content = {},
+            )
+        },
+    )
 }
 
-// TODO move this elsewhere
 @Composable
 fun KeyboardObserver(
-    toolbarState: ToolbarState
+    toolbarState: ToolbarState,
 ) {
     val activity = LocalContext.current.activity
     DisposableEffect(activity) {
@@ -216,7 +244,7 @@ fun KeyboardObserver(
     }
 }
 
-/** Search-engine affordance used by the focused Firefox-style address bar. */
+/** Search-engine affordance used by the focused address bar. */
 @Composable
 fun ToolbarSearchSelector(toolbarState: BrowserToolbarState) {
     val prefs by toolbarState.searchPreferences.collectAsStateWithLifecycle()
@@ -230,10 +258,12 @@ fun ToolbarSearchSelector(toolbarState: BrowserToolbarState) {
     val selected = options.find { it.id == selectedId }
     var expanded by remember { mutableStateOf(false) }
     val selectedName = selected?.let { it.builtIn?.let { builtIn -> searchEngineName(builtIn) } ?: it.name }
+    val colors = MiuixTheme.colorScheme
+
     Box(
         modifier = Modifier
             .padding(start = 6.dp)
-            .width(52.dp)
+            .width(50.dp)
             .height(36.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button) { expanded = true }
@@ -251,26 +281,34 @@ fun ToolbarSearchSelector(toolbarState: BrowserToolbarState) {
                 painter = painterResource(R.drawable.icons_chevron_down_small),
                 contentDescription = null,
                 modifier = Modifier.size(8.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = colors.onSurfaceVariantSummary,
             )
         }
-        // A focusable popup takes the window focus away from the address field, which hides the
-        // keyboard and makes KeyboardObserver leave edit mode before the menu can be used.
+        // CRITICAL: keep PopupProperties(focusable = false) so opening the search-engine menu
+        // never steals focus from the address bar or triggers KeyboardObserver to exit edit mode.
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             properties = PopupProperties(focusable = false),
+            shape = TeakContinuousCornerShape(20.dp),
+            containerColor = colors.surfaceContainer,
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option.builtIn?.let { searchEngineName(it) } ?: option.name) },
-                    leadingIcon = { SearchEngineIcon(option, Modifier.size(24.dp)) },
+                    text = {
+                        Text(
+                            text = option.builtIn?.let { searchEngineName(it) } ?: option.name,
+                            color = if (option.id == selectedId) colors.primary else colors.onSurface,
+                        )
+                    },
+                    leadingIcon = { SearchEngineIcon(option, Modifier.size(22.dp)) },
                     trailingIcon = if (option.id == selectedId) {
                         {
                             Icon(
                                 painter = painterResource(R.drawable.icons_check),
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp),
+                                tint = colors.primary,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     } else {
@@ -285,4 +323,3 @@ fun ToolbarSearchSelector(toolbarState: BrowserToolbarState) {
         }
     }
 }
-
