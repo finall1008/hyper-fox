@@ -36,15 +36,25 @@ class HyperFoxFxaConfigTest {
     }
 
     @Test
-    fun pairingUrlValidationEnforcesHttpsHostAndSuppFragment() {
+    fun pairingUrlValidationSupportsLegacySuppAndPairingV2Formats() {
         assertTrue(
             HyperFoxFxaConfig.isValidPairingUrl(
                 "https://accounts.firefox.com/pair/supp#channel_id=abc&channel_key=xyz",
             ),
         )
+        assertTrue(
+            HyperFoxFxaConfig.isValidPairingUrl(
+                "https://accounts.firefox.com/pair?utm_content=DTM_SYNC_PAIR_V2#channel_id=abc&channel_key=xyz&v=2",
+            ),
+        )
+        assertTrue(
+            HyperFoxFxaConfig.isValidPairingUrl(
+                "https://accounts.firefox.com/pair#channel_id=abc&channel_key=xyz",
+            ),
+        )
         assertFalse(
             HyperFoxFxaConfig.isValidPairingUrl(
-                "http://accounts.firefox.com/pair/supp#channel_id=abc",
+                "http://accounts.firefox.com/pair/supp#channel_id=abc&channel_key=xyz",
             ),
         )
         assertFalse(
@@ -54,12 +64,17 @@ class HyperFoxFxaConfigTest {
         )
         assertFalse(
             HyperFoxFxaConfig.isValidPairingUrl(
-                "https://evil.example.com/pair/supp#channel_id=abc",
+                "https://accounts.firefox.com/pair?utm_content=DTM_SYNC_PAIR_V2#only_foo=bar",
+            ),
+        )
+        assertFalse(
+            HyperFoxFxaConfig.isValidPairingUrl(
+                "https://evil.example.com/pair/supp#channel_id=abc&channel_key=xyz",
             ),
         )
         assertTrue(
             HyperFoxFxaConfig.isValidPairingUrl(
-                url = "https://fxa.example.com/pair/supp#channel_id=abc",
+                url = "https://fxa.example.com/pair?utm_content=DTM_SYNC_PAIR_V2#channel_id=abc&channel_key=xyz&v=2",
                 customServerUrl = "https://fxa.example.com",
             ),
         )

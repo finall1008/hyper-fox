@@ -64,6 +64,7 @@ object HyperFoxFxaConfig {
     const val REDIRECT_URL_WEBCHANNEL = "urn:ietf:wg:oauth:2.0:oob:oauth-redirect-webchannel"
     const val REDIRECT_URL_OAUTH = "https://accounts.firefox.com/oauth/success/a2270f727f45f648"
     const val DEFAULT_FXA_HOST = "accounts.firefox.com"
+    const val PAIRING_PATH_PREFIX = "/pair"
     const val PAIRING_PATH_MARKER = "/pair/supp#"
 
     val SUPPORTED_SYNC_ENGINES: Set<SyncEngine> = setOf(
@@ -146,10 +147,6 @@ object HyperFoxFxaConfig {
 
     fun isValidPairingUrl(url: String, customServerUrl: String? = null): Boolean {
         val trimmed = url.trim()
-        val markerIndex = trimmed.indexOf(PAIRING_PATH_MARKER)
-        if (markerIndex < 0) return false
-        val fragment = trimmed.substring(markerIndex + PAIRING_PATH_MARKER.length)
-        if (fragment.isBlank()) return false
         val parsed = runCatching { URI(trimmed) }.getOrNull() ?: return false
         if (!"https".equals(parsed.scheme, ignoreCase = true)) return false
         val host = parsed.host?.lowercase() ?: return false
@@ -162,7 +159,16 @@ object HyperFoxFxaConfig {
                 runCatching { URI(normalizedCustom).host?.lowercase() }.getOrNull()?.let { add(it) }
             }
         }
-        return host in allowedHosts
+        if (host !in allowedHosts) return false
+
+        val normalizedPath = parsed.path.orEmpty().trimEnd('/')
+        val validPath = normalizedPath == PAIRING_PATH_PREFIX ||
+            normalizedPath.startsWith("$PAIRING_PATH_PREFIX/")
+        if (!validPath) return false
+
+        val fragment = parsed.rawFragment.orEmpty()
+        if (fragment.isBlank()) return false
+        return fragment.contains("channel_id=") && fragment.contains("channel_key=")
     }
 
     fun isProtectedFxaUrl(url: String, customServerUrl: String? = null): Boolean {
