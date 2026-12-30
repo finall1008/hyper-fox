@@ -80,6 +80,7 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -114,6 +115,7 @@ fun NativeHomeScreen(
     onFirstFrameDrawn: (String?) -> Unit,
     navigateTo: (NavDestination) -> Unit,
     modifier: Modifier = Modifier,
+    extraBottomPadding: Dp = 0.dp,
     viewModel: NativeHomeViewModel = hiltViewModel(),
 ) {
     val storedPreferences by viewModel.preferences.collectAsStateWithLifecycle()
@@ -279,7 +281,7 @@ fun NativeHomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = statusBarTop + 14.dp,
-                bottom = navBarBottom + 96.dp,
+                bottom = navBarBottom + 96.dp + extraBottomPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

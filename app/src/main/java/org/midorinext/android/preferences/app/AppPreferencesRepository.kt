@@ -391,7 +391,10 @@ class AppPreferencesRepository internal constructor(
 
     suspend fun updateShowTabStrip(enabled: Boolean) {
         datastore.updateData { preferences ->
-            preferences.toBuilder().setShowTabStrip(enabled).build()
+            preferences.toBuilder()
+                .setShowTabStrip(enabled)
+                .setTabStripPreferenceCustomized(true)
+                .build()
         }
     }
 

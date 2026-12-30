@@ -119,7 +119,6 @@ import org.midorinext.android.ui.browser.mozaccompose.rememberReaderViewFeature
 import org.midorinext.android.ui.browser.pullToRefresh.PullToRefreshBox
 import org.midorinext.android.ui.browser.toolbar.HideOnScrollToolbar
 import org.midorinext.android.ui.browser.toolbar.Toolbar
-import org.midorinext.android.ui.browser.toolbar.displayToolbarHeight
 import org.midorinext.android.ui.browser.toolbar.useCompactTabStrip
 import org.midorinext.android.ui.nav.NavDestination
 import org.midorinext.android.ui.preferences.BlockingLevelRow
@@ -152,8 +151,10 @@ fun BrowserScreen(
     val restoreComplete by viewModel.restoreComplete.collectAsStateWithLifecycle()
     val appPrefs by viewModel.appPreferences.collectAsStateWithLifecycle()
     val toolbarPosition by viewModel.toolbarState.toolbarPosition.collectAsStateWithLifecycle()
-    val compactTabStrip = appPrefs.useCompactTabStrip
-    val tabStripTabs = if (appPrefs.showTabStrip) {
+    val isTablet = isTabletBrowserLayout()
+    val tabStripEnabled = shouldShowTabStrip(appPrefs, isTablet)
+    val compactTabStrip = appPrefs.useCompactTabStrip(isTablet)
+    val tabStripTabs = if (tabStripEnabled) {
         viewModel.tabStripTabs.collectAsStateWithLifecycle().value
     } else emptyList()
     val private = selectedTabSnapshot?.private == true
@@ -322,7 +323,26 @@ fun BrowserScreen(
     }
     RegisterAdvancedMaterialModalBackdrop(browserBackdrop)
 
-    val showFloatingTabStrip = appPrefs.showTabStrip && !isFullScreen && !viewModel.toolbarState.hasFocus
+    val tabStripPlacement = resolveTabStripPlacement(
+        showTabStrip = tabStripEnabled && tabStripTabs.isNotEmpty(),
+        isTablet = isTablet,
+        toolbarPosition = toolbarPosition,
+        isFullScreen = isFullScreen,
+        toolbarHasFocus = viewModel.toolbarState.hasFocus,
+    )
+    val hasAttachedTabStrip = tabStripPlacement == TabStripPlacement.ABOVE_FLOATING_TOOLBAR ||
+        tabStripPlacement == TabStripPlacement.ABOVE_TOP_TOOLBAR
+    val dockedToToolbar = tabStripPlacement == TabStripPlacement.ABOVE_FLOATING_TOOLBAR
+    val floatingToolbarHeight = totalFloatingToolbarHeight(
+        compact = compactTabStrip,
+        hasAttachedTabStrip = hasAttachedTabStrip,
+        dockedToToolbar = dockedToToolbar,
+    )
+    val extraHomeBottomPadding = if (toolbarPosition == ToolbarPosition.BOTTOM && dockedToToolbar) {
+        tabStripRowHeight(compactTabStrip, dockedToToolbar = true) + DockedTabStripSpacing
+    } else {
+        0.dp
+    }
 
     Box(
         modifier = Modifier
@@ -331,9 +351,10 @@ fun BrowserScreen(
     ) {
         HideOnScrollToolbar(
             toolbarState = viewModel.toolbarState,
-            toolbarHeight = displayToolbarHeight(compactTabStrip),
+            toolbarHeight = floatingToolbarHeight,
             contentBackdrop = browserBackdrop,
-            hasGlassOverlay = showFloatingTabStrip || viewModel.showFindInPage || showBlockerDialog || pageSummary != null,
+            hasGlassOverlay = (tabStripPlacement == TabStripPlacement.TOP_OVERLAY) ||
+                viewModel.showFindInPage || showBlockerDialog || pageSummary != null,
             toolbar = { modifier ->
                 Toolbar(
                     onTextCommit = { text -> viewModel.commitSearch(text, currentUrl.getMidoriSERPCategory()) },
@@ -341,7 +362,7 @@ fun BrowserScreen(
                     toolbarState = viewModel.toolbarState,
                     browserIcons = viewModel.browserIcons,
                     compact = compactTabStrip,
-                    topStrip = if (showFloatingTabStrip && toolbarPosition == ToolbarPosition.TOP) {
+                    topStrip = if (hasAttachedTabStrip) {
                         {
                             BrowserTabStrip(
                                 tabs = tabStripTabs,
@@ -351,6 +372,7 @@ fun BrowserScreen(
                                 onTabClosed = viewModel::closeTab,
                                 onNewTab = { viewModel.openNewMidoriTab(private = private) },
                                 compact = compactTabStrip,
+                                dockedToToolbar = dockedToToolbar,
                             )
                         }
                     } else null,
@@ -424,7 +446,7 @@ fun BrowserScreen(
                 )
             },
             overlay = {
-                if (showFloatingTabStrip && toolbarPosition == ToolbarPosition.BOTTOM) {
+                if (tabStripPlacement == TabStripPlacement.TOP_OVERLAY) {
                     BrowserTabStrip(
                         tabs = tabStripTabs,
                         selectedTabId = selectedTabSnapshot?.id,
@@ -486,6 +508,7 @@ fun BrowserScreen(
                                 viewModel.prepareNativeHomeSession(tabId)
                             },
                             navigateTo = navigateTo,
+                            extraBottomPadding = extraHomeBottomPadding,
                             modifier = contentMod,
                         )
                     }
@@ -497,6 +520,7 @@ fun BrowserScreen(
                     if (privateHome) {
                         HomePrivateBrowsing(
                             onSwitchBrowsingMode = { switchBrowsingMode(false) },
+                            extraBottomPadding = extraHomeBottomPadding,
                             modifier = contentMod,
                         )
                     } else {

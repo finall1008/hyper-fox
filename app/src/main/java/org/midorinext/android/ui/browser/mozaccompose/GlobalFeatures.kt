@@ -21,7 +21,9 @@ import org.midorinext.android.sync.FxaSyncRuntime
 import org.midorinext.android.sync.FxaSyncViewModel
 import org.midorinext.android.ui.MidoriApplicationViewModel
 import org.midorinext.android.ui.browser.BrowserScreenViewModel
-import org.midorinext.android.ui.browser.toolbar.displayToolbarHeight
+import org.midorinext.android.ui.browser.isTabletBrowserLayout
+import org.midorinext.android.ui.browser.shouldShowTabStrip
+import org.midorinext.android.ui.browser.totalFloatingToolbarHeight
 import org.midorinext.android.ui.browser.toolbar.useCompactTabStrip
 import org.midorinext.android.preferences.app.ToolbarPosition
 import org.midorinext.android.ui.browser.mozaccompose.downloads.DownloadFeature
@@ -114,6 +116,8 @@ fun GlobalFeatures(
     val appPreferences by viewModel.appPreferences.collectAsStateWithLifecycle()
     val toolbarPosition by viewModel.toolbarState.toolbarPosition.collectAsStateWithLifecycle()
     val hideToolbarOnScroll by viewModel.toolbarState.shouldHideOnScroll.collectAsStateWithLifecycle()
+    val isTablet = isTabletBrowserLayout()
+    val hasDockedTabletStrip = isTablet && shouldShowTabStrip(appPreferences, isTablet)
     PromptFeature(
         store = viewModel.store,
         exitFullscreenUseCase = viewModel.sessionUseCases.exitFullscreen,
@@ -123,7 +127,15 @@ fun GlobalFeatures(
         hideAutofillSuggestions = viewModel.toolbarState.hasFocus,
         autofillBottomPadding = if (toolbarPosition == ToolbarPosition.BOTTOM &&
             (!hideToolbarOnScroll || viewModel.toolbarState.visible)
-        ) displayToolbarHeight(appPreferences.useCompactTabStrip) else 0.dp,
+        ) {
+            totalFloatingToolbarHeight(
+                compact = appPreferences.useCompactTabStrip(isTablet),
+                hasAttachedTabStrip = hasDockedTabletStrip,
+                dockedToToolbar = hasDockedTabletStrip,
+            )
+        } else {
+            0.dp
+        },
     )
 
     ClFeature()

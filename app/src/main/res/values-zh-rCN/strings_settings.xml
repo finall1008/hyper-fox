@@ -22,6 +22,7 @@
     <string name="tabs_view_label">标签页设置</string>
     <string name="tab_strip_label">显示标签栏</string>
     <string name="tab_strip_description">在浏览器顶部显示已打开的标签页。</string>
+    <string name="tab_strip_description_tablet">在浮动工具栏上方以可横向滚动的独立玻璃标签显示已打开的标签页。</string>
     <string name="compact_tab_strip_label">紧凑型标签页和地址栏</string>
     <string name="compact_tab_strip_description">在屏幕上显示更多标签页，并为网页留出更多空间。</string>
     <string name="close_tabs_on_exit_label">退出时关闭标签页</string>

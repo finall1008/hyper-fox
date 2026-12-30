@@ -95,6 +95,8 @@ import org.midorinext.android.preferences.app.SearchEnginePreference
 import org.midorinext.android.preferences.app.ToolbarPosition
 import org.midorinext.android.preferences.app.ToolbarShortcut
 import org.midorinext.android.ui.MidoriApplicationViewModel
+import org.midorinext.android.ui.browser.isTabletBrowserLayout
+import org.midorinext.android.ui.browser.shouldShowTabStrip
 import org.midorinext.android.ui.browser.home.HomeWallpaperImage
 import org.midorinext.android.ui.browser.home.HomeWallpaperPicker
 import org.midorinext.android.ui.browser.home.homeShortcutIconShape
@@ -765,13 +767,15 @@ fun CustomizeSettingsScreen(viewModel: PreferencesViewModel = hiltViewModel()) {
                     value = appPrefs.tabsView,
                     onValueChange = viewModel::updateTabsView,
                 )
+                val isTablet = isTabletBrowserLayout()
+                val tabStripEnabled = shouldShowTabStrip(appPrefs, isTablet)
                 PreferenceToggle(
                     label = R.string.tab_strip_label,
-                    description = R.string.tab_strip_description,
-                    value = appPrefs.showTabStrip,
+                    description = if (isTablet) R.string.tab_strip_description_tablet else R.string.tab_strip_description,
+                    value = tabStripEnabled,
                     onValueChange = viewModel::updateShowTabStrip,
                 )
-                if (appPrefs.showTabStrip) {
+                if (tabStripEnabled) {
                     PreferenceToggle(
                         label = R.string.compact_tab_strip_label,
                         description = R.string.compact_tab_strip_description,

@@ -52,6 +52,7 @@ private val PrivateCardShape = TeakContinuousCornerShape(22.dp)
 fun HomePrivateBrowsing(
     onSwitchBrowsingMode: () -> Unit,
     modifier: Modifier = Modifier,
+    extraBottomPadding: Dp = 0.dp,
 ) {
     val focusManager = LocalFocusManager.current
     val colors = MiuixTheme.colorScheme
@@ -74,7 +75,7 @@ fun HomePrivateBrowsing(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp + extraBottomPadding),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             NativeHomeHeader(

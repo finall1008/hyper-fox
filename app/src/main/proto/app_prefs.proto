@@ -177,6 +177,7 @@ message AppPreferences {
   bool astiango_default_migration_completed = 97;
   bool compact_tab_strip = 98;
   PasswordManagerMode password_manager_mode = 99;
+  bool tab_strip_preference_customized = 100;
 }
 
 message HomeShortcut {

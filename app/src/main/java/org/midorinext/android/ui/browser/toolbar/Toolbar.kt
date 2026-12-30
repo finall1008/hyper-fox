@@ -49,6 +49,7 @@ import org.midorinext.android.preferences.app.ToolbarPosition
 import org.midorinext.android.suggest.Suggestion
 import org.midorinext.android.suggest.SuggestionProvider
 import org.midorinext.android.ui.animation.reduceMotionRequested
+import org.midorinext.android.ui.browser.shouldShowTabStrip
 import org.midorinext.android.ui.browser.suggest.Suggest
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
@@ -57,8 +58,8 @@ internal val ToolbarHeight = 48.dp
 internal val AddressBarHeight = 50.dp
 private val CompactAddressBarHeight = 44.dp
 
-internal val AppPreferences.useCompactTabStrip: Boolean
-    get() = showTabStrip && compactTabStrip
+internal fun AppPreferences.useCompactTabStrip(isTablet: Boolean = false): Boolean =
+    shouldShowTabStrip(this, isTablet) && compactTabStrip
 
 internal fun displayToolbarHeight(compact: Boolean) = if (compact) CompactAddressBarHeight else ToolbarHeight
 
@@ -286,7 +287,7 @@ private fun FloatingDisplayToolbar(
     }
 
     Column(modifier = containerModifier) {
-        if (toolbarPosition == ToolbarPosition.TOP && topStrip != null) {
+        if (topStrip != null) {
             topStrip()
         }
 
