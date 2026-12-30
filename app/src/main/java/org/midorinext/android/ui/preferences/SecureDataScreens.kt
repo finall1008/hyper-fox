@@ -98,7 +98,7 @@ fun SavedPasswordsScreen(
             }
 
             item(key = "pwd_status") {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 SecureStatusHeader(
                     title = stringResource(R.string.passwords_vault_title),
                     description = stringResource(R.string.passwords_vault_description),
@@ -109,6 +109,7 @@ fun SavedPasswordsScreen(
 
             if (!state.loading && state.logins.isEmpty()) {
                 item(key = "pwd_empty") {
+                    Spacer(Modifier.height(12.dp))
                     SecureEmptyState(
                         title = stringResource(R.string.passwords_empty),
                         description = stringResource(R.string.passwords_empty_description),
@@ -120,7 +121,7 @@ fun SavedPasswordsScreen(
                     key = { idx -> state.logins[idx].guid },
                 ) { idx ->
                     val login = state.logins[idx]
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
                     LoginCard(login = login, onDelete = { viewModel.deleteLogin(login.guid) })
                 }
             }
@@ -182,6 +183,7 @@ fun SavedAutofillScreen(viewModel: SecureDataViewModel = hiltViewModel()) {
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
                 if (!state.loading && state.cards.isEmpty()) {
+                    Spacer(Modifier.height(6.dp))
                     SecureEmptyState(
                         title = stringResource(R.string.saved_cards_empty),
                         description = stringResource(R.string.saved_cards_empty_description),

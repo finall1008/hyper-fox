@@ -1034,7 +1034,7 @@ fun PasswordSettingsScreen(
 
         if (resolvedMode == PasswordManagerMode.PASSWORD_MANAGER_SYSTEM_AUTOFILL) {
             item(key = "pwd_system_hint") {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 HyperCard(horizontalMargin = 0.dp) {
                     Text(
                         text = stringResource(R.string.hyperfox_pwd_system_vault_hint),

@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.itemKey
 import com.aritxonly.teak.common.chrome.TeakLoadingRow
 import mozilla.components.concept.storage.VisitInfo
 import mozilla.components.feature.contextmenu.R as mozacR
@@ -52,6 +51,12 @@ fun HistoryList(
     }
 }
 
+internal fun historyRowKey(index: Int, row: HistoryRow?): Any = when (row) {
+    is HistoryRow.DateHeader -> "date-$index-${row.date}"
+    is HistoryRow.Entry -> "visit-$index-${row.visit.visitTime}-${row.visit.url}"
+    null -> "placeholder-$index"
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 internal fun LazyListScope.historyListItems(
     visits: LazyPagingItems<HistoryRow>,
@@ -62,12 +67,7 @@ internal fun LazyListScope.historyListItems(
 ) {
     items(
         count = visits.itemCount,
-        key = visits.itemKey { row ->
-            when (row) {
-                is HistoryRow.DateHeader -> "date-${row.date}"
-                is HistoryRow.Entry -> "visit-${row.visit.url}"
-            }
-        },
+        key = { index -> historyRowKey(index, visits.peek(index)) },
         contentType = { index -> if (visits.peek(index) is HistoryRow.DateHeader) 0 else 1 },
     ) { index ->
         val retainedRows = visits.itemCount

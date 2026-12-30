@@ -103,6 +103,7 @@ fun HyperCard(
     onClick: (() -> Unit)? = null,
     insideMargin: PaddingValues = PaddingValues(16.dp),
     horizontalMargin: Dp = TeakChromeDefaults.ContentHorizontalPadding,
+    cornerRadius: Dp = 22.dp,
     containerColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
@@ -114,6 +115,7 @@ fun HyperCard(
     if (onClick != null) {
         Card(
             modifier = cardModifier,
+            cornerRadius = cornerRadius,
             insideMargin = insideMargin,
             colors = CardDefaults.defaultColors(color = resolvedColor),
             pressFeedbackType = PressFeedbackType.Sink,
@@ -125,6 +127,7 @@ fun HyperCard(
     } else {
         Card(
             modifier = cardModifier,
+            cornerRadius = cornerRadius,
             insideMargin = insideMargin,
             colors = CardDefaults.defaultColors(color = resolvedColor),
         ) {
