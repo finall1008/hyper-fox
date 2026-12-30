@@ -68,7 +68,7 @@ internal fun BrowserMenuSyncCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surfaceContainer)
+            .background(sheetGlassCardColor())
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp)

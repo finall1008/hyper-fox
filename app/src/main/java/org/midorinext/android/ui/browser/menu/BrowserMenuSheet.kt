@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,8 +32,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +56,17 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private val MenuCardShape = TeakContinuousCornerShape(24.dp)
 
 @Composable
+internal fun sheetGlassCardColor(): Color {
+    val colors = MiuixTheme.colorScheme
+    val isDark = colors.background.luminance() < 0.5f
+    return if (isDark) {
+        colors.surfaceContainer.copy(alpha = 0.60f)
+    } else {
+        Color.White.copy(alpha = 0.72f)
+    }
+}
+
+@Composable
 internal fun BrowserMenuSheet(
     onDismissRequest: () -> Unit,
     show: Boolean = true,
@@ -63,25 +80,26 @@ internal fun BrowserMenuSheet(
         onDismissRequest = onDismissRequest,
         sheetHeight = SheetHeight.MEDIUM,
         contentFadeHeight = 8.dp,
+        headerContent = {
+            navigation?.invoke(dismiss)
+        },
         modifier = Modifier.testTag("browser_menu_sheet"),
     ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 14.dp + padding.calculateStartPadding(layoutDirection),
+                    end = 14.dp + padding.calculateEndPadding(layoutDirection),
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding() + 14.dp,
+                )
                 .testTag("browser_menu_content"),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            navigation?.invoke(dismiss)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                content(dismiss)
-            }
+            content(dismiss)
         }
     }
 }
@@ -155,8 +173,8 @@ internal fun BrowserMenuGroup(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MenuCardShape)
-            .background(colors.dividerLine.copy(alpha = 0.45f)),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
+            .background(colors.dividerLine.copy(alpha = 0.22f)),
+        verticalArrangement = Arrangement.spacedBy(0.5.dp),
     ) {
         content()
     }
@@ -182,7 +200,7 @@ internal fun BrowserMenuRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surfaceContainer)
+            .background(sheetGlassCardColor())
             .then(interaction)
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 9.dp),
@@ -260,7 +278,7 @@ internal fun RowScope.BrowserMenuAction(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .background(colors.surfaceContainer)
+            .background(sheetGlassCardColor())
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 66.dp)
             .padding(horizontal = 6.dp, vertical = 10.dp)
@@ -301,7 +319,7 @@ private fun DefaultBrowserBanner(onClick: () -> Unit, onDismiss: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MenuCardShape)
-            .background(colors.surfaceContainer)
+            .background(sheetGlassCardColor())
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

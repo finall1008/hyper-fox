@@ -163,7 +163,7 @@ fun HomeWallpaperPicker(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(top = padding.calculateTopPadding())
                 .padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -204,7 +204,7 @@ fun HomeWallpaperPicker(
                         .testTag("home_wallpaper_gallery"),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp),
+                    contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
                 ) {
                     items(visibleWallpapers, key = { it.id }) { wallpaper ->
                         WallpaperTile(wallpaper, wallpaper == current) { previewId = wallpaper.id }
@@ -293,7 +293,7 @@ fun HomeWallpaperPicker(
                     enabled = !saving && previewReady && !previewFailed,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp)
+                        .padding(bottom = padding.calculateBottomPadding() + 12.dp)
                         .heightIn(min = 50.dp)
                         .testTag("home_wallpaper_apply"),
                     colors = MiuixButtonDefaults.buttonColorsPrimary(

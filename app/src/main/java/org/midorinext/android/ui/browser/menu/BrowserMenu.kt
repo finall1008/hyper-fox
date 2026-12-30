@@ -314,7 +314,7 @@ private fun BrowserNavigation(viewModel: BrowserScreenViewModel, afterDismiss: (
     val url by viewModel.currentUrl.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val loading = loadingProgress != 1f && loadingProgress > 0f
-    Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+    Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 4.dp)) {
         BrowserMenuGroup {
             BrowserMenuActionGrid { range ->
                 range.forEach { index ->

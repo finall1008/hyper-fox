@@ -356,8 +356,7 @@ internal fun HomeShortcutDialogs(
             val collectionState = key(collection) { rememberLazyListState() }
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(padding)
+                    .fillMaxSize()
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -366,7 +365,10 @@ internal fun HomeShortcutDialogs(
                         .weight(1f, fill = false)
                         .testTag("home_collection_list"),
                     state = collectionState,
-                    contentPadding = PaddingValues(vertical = 4.dp),
+                    contentPadding = PaddingValues(
+                        top = padding.calculateTopPadding() + 4.dp,
+                        bottom = padding.calculateBottomPadding() + 8.dp,
+                    ),
                 ) {
                     if (children.isEmpty()) {
                         item {
@@ -808,16 +810,19 @@ private fun HomeSitePicker(
         modifier = Modifier.testTag("home_site_picker"),
     ) { padding ->
         BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .padding(padding),
+            Modifier.fillMaxSize(),
         ) {
             val columns = ((maxWidth - 32.dp) / 80.dp).toInt().coerceIn(2, 6)
             val listState = key(parentId, categoryId) { rememberLazyListState() }
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = padding.calculateTopPadding() + 12.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {

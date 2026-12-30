@@ -1,6 +1,8 @@
 package org.midorinext.android.ui.browser
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,13 +53,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.core.view.WindowCompat
+import com.aritxonly.teak.common.settings.hostActivity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -258,6 +264,43 @@ fun BrowserScreen(
 
     val colors = MiuixTheme.colorScheme
     val bg = colors.background
+    val theme = LocalMidoriTheme.current
+    val defaultLightStatusBars = !(theme.dark || theme.private)
+    val pageThemeColor by viewModel.pageThemeColor.collectAsStateWithLifecycle()
+    val pageLoading by viewModel.pageLoading.collectAsStateWithLifecycle()
+    val toolbarLoadingProgress by viewModel.toolbarState.loadingProgress.collectAsStateWithLifecycle()
+    val isWebPage = !nativeHome && !privateHome && !blankPage
+    val sampledPageTopColor = rememberSampledPageTopColor(
+        engineView = engineViewHolder,
+        url = currentUrl,
+        loadingProgress = toolbarLoadingProgress,
+        isLoading = pageLoading,
+        themeColor = pageThemeColor,
+        fallbackColor = bg,
+        enabled = isWebPage && !isFullScreen,
+    )
+    val animatedStatusBarColor by animateColorAsState(
+        targetValue = if (isWebPage) sampledPageTopColor else bg,
+        animationSpec = tween(durationMillis = 220),
+        label = "pageTopStatusBarColor",
+    )
+    val hostView = LocalView.current
+    DisposableEffect(hostView, isWebPage, isFullScreen, animatedStatusBarColor, defaultLightStatusBars) {
+        if (isWebPage && !isFullScreen && !hostView.isInEditMode) {
+            hostView.context.hostActivity()?.window?.let { window ->
+                WindowCompat.getInsetsController(window, window.decorView)
+                    .isAppearanceLightStatusBars = animatedStatusBarColor.luminance() > 0.5f
+            }
+        }
+        onDispose {
+            if (isWebPage && !hostView.isInEditMode) {
+                hostView.context.hostActivity()?.window?.let { window ->
+                    WindowCompat.getInsetsController(window, window.decorView)
+                        .isAppearanceLightStatusBars = defaultLightStatusBars
+                }
+            }
+        }
+    }
     if (currentUrl == null) {
         Box(Modifier.fillMaxSize().background(bg))
         return
@@ -461,28 +504,34 @@ fun BrowserScreen(
                         onManageLogins = { navigateTo(NavDestination.SavedPasswords) },
                     )
 
-                    PullToRefreshBox(
-                        onRefresh = { viewModel.reloadUrl() },
-                        enabled = {
-                            !isFullScreen && appPrefs.pullToRefreshEnabled &&
-                                engineViewHolder?.canScrollVerticallyUp() == false &&
-                                engineViewHolder?.getInputResultDetail()?.let {
-                                    it.canOverscrollTop() &&
-                                        it.canOverscrollLeft() &&
-                                        it.canOverscrollRight()
-                                } == true
-                        },
-                        modifier = contentMod.then(
-                            if (isFullScreen) Modifier else Modifier.statusBarsPadding(),
-                        ),
+                    Box(
+                        modifier = contentMod
+                            .fillMaxSize()
+                            .background(if (isFullScreen) bg else animatedStatusBarColor),
                     ) {
-                        EngineView(
-                            engine = viewModel.engine,
-                            modifier = Modifier.fillMaxSize(),
-                            contextMenuGestureState = contextMenuGestureState,
-                        ) { engineView ->
-                            engineViewHolder = engineView
-                            EngineViewFeatures(engineView, viewModel)
+                        PullToRefreshBox(
+                            onRefresh = { viewModel.reloadUrl() },
+                            enabled = {
+                                !isFullScreen && appPrefs.pullToRefreshEnabled &&
+                                    engineViewHolder?.canScrollVerticallyUp() == false &&
+                                    engineViewHolder?.getInputResultDetail()?.let {
+                                        it.canOverscrollTop() &&
+                                            it.canOverscrollLeft() &&
+                                            it.canOverscrollRight()
+                                    } == true
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (isFullScreen) Modifier else Modifier.statusBarsPadding()),
+                        ) {
+                            EngineView(
+                                engine = viewModel.engine,
+                                modifier = Modifier.fillMaxSize(),
+                                contextMenuGestureState = contextMenuGestureState,
+                            ) { engineView ->
+                                engineViewHolder = engineView
+                                EngineViewFeatures(engineView, viewModel)
+                            }
                         }
                     }
                 }

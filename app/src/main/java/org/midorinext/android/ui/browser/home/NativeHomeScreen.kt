@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,8 +67,12 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.core.view.WindowCompat
+import com.aritxonly.teak.common.settings.hostActivity
+import org.midorinext.android.ui.theme.LocalMidoriTheme
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -165,6 +170,26 @@ fun NativeHomeScreen(
     val wallpaperBitmap = wallpaperAsset?.bitmap
     val hasWallpaper = wallpaperBitmap != null || solidColor != null
     val foreground = if (solidColor != null && solidColor.luminance() > 0.179f) Color.Black else Color.White
+    val theme = LocalMidoriTheme.current
+    val defaultLightStatusBars = !(theme.dark || theme.private)
+    val homeLightStatusBars = if (hasWallpaper) foreground == Color.Black else defaultLightStatusBars
+    val hostView = LocalView.current
+    DisposableEffect(hostView, homeLightStatusBars, defaultLightStatusBars) {
+        if (!hostView.isInEditMode) {
+            hostView.context.hostActivity()?.window?.let { window ->
+                WindowCompat.getInsetsController(window, window.decorView)
+                    .isAppearanceLightStatusBars = homeLightStatusBars
+            }
+        }
+        onDispose {
+            if (!hostView.isInEditMode) {
+                hostView.context.hostActivity()?.window?.let { window ->
+                    WindowCompat.getInsetsController(window, window.decorView)
+                        .isAppearanceLightStatusBars = defaultLightStatusBars
+                }
+            }
+        }
+    }
     val palette = HomePalette(
         primary = if (hasWallpaper) foreground else colors.onSurface,
         secondary = if (hasWallpaper) foreground.copy(alpha = 0.78f) else colors.onSurfaceVariantSummary,

@@ -183,6 +183,24 @@ class BrowserScreenViewModel @Inject constructor(
             initialValue = store.state.selectedTab?.content?.url
         )
 
+    val pageThemeColor = store.flow()
+        .map { state -> state.selectedTab?.content?.webAppManifest?.themeColor }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = store.state.selectedTab?.content?.webAppManifest?.themeColor,
+        )
+
+    val pageLoading = store.flow()
+        .map { state -> state.selectedTab?.content?.loading == true }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = store.state.selectedTab?.content?.loading == true,
+        )
+
     val restoreComplete = store.flow()
         .map { state -> state.restoreComplete }
         .stateIn(
