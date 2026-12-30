@@ -44,6 +44,7 @@ sealed class NavDestination(
     object DownloadSettings : NavDestination(match = "settings/downloads")
     object TranslationSettings : NavDestination(match = "settings/translations")
     object Privacy : NavDestination(match = "privacy")
+    object FirefoxSync : NavDestination(match = "settings/sync")
     object AdBlockSettings : NavDestination(match = "settings/adblock")
     object AdBlockSites : NavDestination(match = "settings/adblock/sites")
     object History : NavDestination(match = "history")
