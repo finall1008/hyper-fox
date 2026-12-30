@@ -124,10 +124,11 @@ fun TabCarousel(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val headerHeight = tabCardHeaderHeight()
             val cardWidth = (maxWidth * 0.72f).coerceAtMost(360.dp)
             val sidePadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp)
             val previewHeight = (cardWidth / 0.64f)
-                .coerceAtMost((maxHeight - 80.dp).coerceAtLeast(0.dp))
+                .coerceAtMost((maxHeight - maxOf(80.dp, headerHeight + 28.dp)).coerceAtLeast(0.dp))
             val pageModifier = Modifier.width(cardWidth)
             fun pageMotion(key: String) = pageModifier.graphicsLayer {
                 val layout = state.layoutInfo

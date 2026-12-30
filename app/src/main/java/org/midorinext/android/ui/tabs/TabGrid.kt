@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,7 +55,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
@@ -73,6 +75,28 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val TabCardShape = TeakContinuousCornerShape(22.dp)
 private val TabPreviewShape = TeakContinuousCornerShape(16.dp)
+internal val TabCardHeaderMinHeight = 52.dp
+internal val TabCardHeaderVerticalPadding = 7.dp
+internal val TabCardTitleFontSize = 13.sp
+internal val TabCardTitleLineHeight = 18.sp
+internal val TabCardSubtitleFontSize = 11.sp
+internal val TabCardSubtitleLineHeight = 15.sp
+
+internal fun computeTabCardHeaderHeight(
+    density: Density,
+    minHeight: Dp = TabCardHeaderMinHeight,
+    titleLineHeight: TextUnit = TabCardTitleLineHeight,
+    subtitleLineHeight: TextUnit = TabCardSubtitleLineHeight,
+    verticalPadding: Dp = TabCardHeaderVerticalPadding,
+): Dp = with(density) {
+    maxOf(
+        minHeight,
+        titleLineHeight.toDp() + subtitleLineHeight.toDp() + verticalPadding * 2,
+    )
+}
+
+@Composable
+internal fun tabCardHeaderHeight(): Dp = computeTabCardHeaderHeight(LocalDensity.current)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -179,6 +203,7 @@ fun TabCard(
         isNativeHome -> stringResource(R.string.browser_new_tab)
         else -> tab.content.title.ifBlank { domain }
     }
+    val headerHeight = tabCardHeaderHeight()
     val highlighted = if (selectionMode) isSelectedForGrouping else selected
     val surfaceColor by animateColorAsState(
         targetValue = if (highlighted) colors.surfaceContainerHigh else colors.surfaceContainer,
@@ -260,7 +285,7 @@ fun TabCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 50.dp),
+                    .height(headerHeight),
             ) {
                 Box(
                     modifier = Modifier
@@ -306,13 +331,13 @@ fun TabCard(
                 }
 
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(vertical = 7.dp),
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         text = title,
-                        fontSize = 13.sp,
+                        fontSize = TabCardTitleFontSize,
+                        lineHeight = TabCardTitleLineHeight,
                         fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
                         color = colors.onSurface,
                         maxLines = 1,
@@ -321,7 +346,8 @@ fun TabCard(
                     if (domain.isNotBlank()) {
                         Text(
                             text = domain,
-                            fontSize = 11.sp,
+                            fontSize = TabCardSubtitleFontSize,
+                            lineHeight = TabCardSubtitleLineHeight,
                             color = colors.onSurfaceVariantSummary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

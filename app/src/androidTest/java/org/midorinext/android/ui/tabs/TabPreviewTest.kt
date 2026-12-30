@@ -5,7 +5,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,14 +17,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import mozilla.components.browser.state.state.ContentState
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.thumbnails.storage.ThumbnailStorage
 import mozilla.components.concept.base.images.ImageSaveRequest
+import org.midorinext.android.MidoriApplication
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -124,6 +130,94 @@ class TabPreviewTest {
         compose.runOnIdle { assertEquals(1, closed) }
         compose.mainClock.advanceTimeBy(300)
         compose.runOnIdle { assertEquals(1, closed) }
+    }
+
+    @Test
+    fun newTabCardMatchesWebTabCardHeightAcrossFontScales() {
+        val icons = (compose.activity.application as MidoriApplication).browserIcons.get()
+        val favicon = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.YELLOW) }
+        val homeTab = TabSessionState("home-tab", ContentState(NATIVE_HOME_URL))
+        val webTab = TabSessionState(
+            "web-tab",
+            ContentState("https://www.fanbox.cc/creators", title = "pixivFANBOX", icon = favicon),
+        )
+        val group = SmartTabGroup(
+            id = "group-tab",
+            name = "Reading",
+            color = TabGroupColor.BLUE,
+            tabs = listOf(homeTab, webTab),
+        )
+        var fontScale by mutableStateOf(1.0f)
+
+        try {
+            compose.setContent {
+                val baseDensity = LocalDensity.current
+                MidoriBrowserTheme {
+                    CompositionLocalProvider(
+                        LocalReduceMotion provides true,
+                        LocalDensity provides Density(baseDensity.density, fontScale = fontScale),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            TabCard(
+                                tab = homeTab,
+                                selected = false,
+                                thumbnailStorage = storage,
+                                browserIcons = icons,
+                                onSelected = {},
+                                onDeleted = {},
+                                modifier = Modifier.weight(1f),
+                            )
+                            TabCard(
+                                tab = webTab,
+                                selected = true,
+                                thumbnailStorage = storage,
+                                browserIcons = icons,
+                                onSelected = {},
+                                onDeleted = {},
+                                modifier = Modifier.weight(1f),
+                            )
+                            TabGroupCard(
+                                group = group,
+                                selected = false,
+                                thumbnailStorage = storage,
+                                onOpen = {},
+                                onEdit = {},
+                                onAddTabs = {},
+                                onDelete = {},
+                                isDropTarget = false,
+                                onBoundsChanged = {},
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            for (scale in listOf(1.0f, 1.3f, 1.5f)) {
+                compose.runOnIdle { fontScale = scale }
+                compose.waitForIdle()
+                val homeBounds = compose.onNodeWithTag("tab_card:home-tab").fetchSemanticsNode().boundsInRoot
+                val webBounds = compose.onNodeWithTag("tab_card:web-tab").fetchSemanticsNode().boundsInRoot
+                val groupBounds = compose.onNodeWithTag("tab_group:group-tab").fetchSemanticsNode().boundsInRoot
+                assertEquals(
+                    "New tab card height should match web tab card height at fontScale=$scale",
+                    webBounds.height,
+                    homeBounds.height,
+                    0.5f,
+                )
+                assertEquals(
+                    "Tab group card height should match web tab card height at fontScale=$scale",
+                    webBounds.height,
+                    groupBounds.height,
+                    0.5f,
+                )
+            }
+        } finally {
+            favicon.recycle()
+        }
     }
 
     private fun showPreview(url: String) {

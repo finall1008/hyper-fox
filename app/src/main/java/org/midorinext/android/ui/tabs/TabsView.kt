@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teak.common.chrome.TeakChromeDefaults
@@ -456,6 +457,7 @@ internal fun TabGroupCard(
     val colors = MiuixTheme.colorScheme
     val shape = TeakContinuousCornerShape(22.dp)
     val color = group.color.toComposeColor()
+    val cardHeaderHeight = if (compact) null else tabCardHeaderHeight()
 
     Card(
         modifier = modifier
@@ -484,7 +486,10 @@ internal fun TabGroupCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (compact) 84.dp else 52.dp)
+                .then(
+                    if (cardHeaderHeight != null) Modifier.height(cardHeaderHeight)
+                    else Modifier.heightIn(min = 84.dp),
+                )
                 .padding(start = 12.dp),
         ) {
             if (compact) {
@@ -498,10 +503,16 @@ internal fun TabGroupCard(
                 )
             }
             GroupCount(group)
-            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (compact) Modifier.padding(vertical = 8.dp) else Modifier),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     text = group.name,
-                    fontSize = if (compact) 15.sp else 13.sp,
+                    fontSize = if (compact) 15.sp else TabCardTitleFontSize,
+                    lineHeight = if (compact) TextUnit.Unspecified else TabCardTitleLineHeight,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onSurface,
                     maxLines = 1,
@@ -509,7 +520,8 @@ internal fun TabGroupCard(
                 )
                 Text(
                     text = stringResource(R.string.browser_tab_group_count, group.tabs.size),
-                    fontSize = 11.5.sp,
+                    fontSize = if (compact) 11.5.sp else TabCardSubtitleFontSize,
+                    lineHeight = if (compact) TextUnit.Unspecified else TabCardSubtitleLineHeight,
                     color = colors.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -173,10 +173,11 @@ internal fun ExpandedTabGroup(
                 }
             } else {
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    val headerHeight = tabCardHeaderHeight()
                     val columns = (maxWidth / 150.dp).toInt().coerceAtLeast(1)
                     val itemWidth = (maxWidth - 12.dp * (columns - 1)) / columns
                     val rows = (group.tabs.size + columns - 1) / columns
-                    val height = ((itemWidth / 0.76f + 60.dp) * rows + 12.dp * rows)
+                    val height = ((itemWidth / 0.76f + maxOf(60.dp, headerHeight + 8.dp)) * rows + 12.dp * rows)
                         .coerceAtMost(LocalConfiguration.current.screenHeightDp.dp * 0.65f)
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns),
