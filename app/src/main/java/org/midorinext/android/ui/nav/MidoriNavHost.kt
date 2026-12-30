@@ -291,7 +291,8 @@ fun MidoriNavHost(
                 AddonDetailScreen(
                     addonId = addonId,
                     onClose = { navController.popBackStack() },
-                    viewModel = extensionViewModel
+                    viewModel = extensionViewModel,
+                    onOpenBrowser = onBrowse,
                 )
             }
         }

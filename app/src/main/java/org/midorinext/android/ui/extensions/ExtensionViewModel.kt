@@ -48,6 +48,7 @@ enum class ExtensionUiError(@StringRes val messageRes: Int) {
 class ExtensionViewModel @Inject constructor(
     private val extensionManager: ExtensionManager,
     private val store: BrowserStore,
+    private val popupCoordinator: ExtensionPopupCoordinator,
 ) : ViewModel() {
 
     val webExtensionStates: StateFlow<Map<String, WebExtensionState>> = store.flow()
@@ -274,10 +275,8 @@ class ExtensionViewModel @Inject constructor(
     fun clearError() { _error.value = null }
     fun clearInstallSuccess() { _installSuccess.value = false }
 
-    fun triggerBrowserAction(addonId: String) {
-        viewModelScope.launch(Dispatchers.Main) {
-            store.state.extensions[addonId]?.browserAction?.onClick?.invoke()
-        }
+    fun triggerBrowserAction(addonId: String, delayMs: Long = 0L) {
+        popupCoordinator.requestPopup(addonId, delayMs = delayMs)
     }
 }
 

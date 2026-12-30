@@ -19,6 +19,7 @@ import org.midorinext.android.storage.bookmarks.BookmarksRepository
 import org.midorinext.android.storage.autofill.LoginAutofillRepository
 import org.midorinext.android.ui.browser.toolbar.BrowserToolbarState
 import org.midorinext.android.ui.browser.toolbar.BrowserToolbarStateFactory
+import org.midorinext.android.ui.extensions.ExtensionPopupCoordinator
 import org.midorinext.android.usecases.MidoriUseCases
 import org.midorinext.android.newtab.isNativeHomeUrl
 import org.midorinext.android.newtab.migration.LegacyHomeMigration
@@ -87,6 +88,7 @@ class BrowserScreenViewModel @Inject constructor(
     private val desktopHostFilter: DesktopHostFilter,
     private val contentBlocking: NativeContentBlockingFeature,
     private val legacyHomeMigration: LegacyHomeMigration,
+    private val extensionPopupCoordinator: ExtensionPopupCoordinator,
 ): ViewModel() {
     private val bookmarksRepository by lazy { bookmarksRepositoryProvider.get() }
     private val webAppUseCases by lazy { webAppUseCasesProvider.get() }
@@ -442,9 +444,19 @@ class BrowserScreenViewModel @Inject constructor(
 
     val installedMenuExtensions = store.flow()
         .map { state ->
+            val selectedTabExtensions = state.selectedTab?.extensionState.orEmpty()
             state.extensions.values
-                .filter { !it.isBuiltIn }
-                .map { extension -> extension.toInstalledMenuExtension() }
+                .filter { !it.isBuiltIn && it.enabled }
+                .map { extension ->
+                    val tabState = selectedTabExtensions[extension.id]
+                    val mergedAction = tabState?.browserAction ?: extension.browserAction
+                    InstalledMenuExtension(
+                        id = extension.id,
+                        name = extension.name?.takeIf { it.isNotBlank() } ?: extension.id,
+                        badgeText = mergedAction?.badgeText,
+                        hasBrowserAction = mergedAction != null || (tabState?.pageAction ?: extension.pageAction) != null,
+                    )
+                }
                 .sortedBy { it.name.lowercase() }
         }
         .stateIn(
@@ -803,6 +815,10 @@ class BrowserScreenViewModel @Inject constructor(
             )
         }
         store.flow().first { it.selectedTab != null }
+    }
+
+    fun openExtensionPopup(addonId: String, delayMs: Long = 220L) {
+        extensionPopupCoordinator.requestPopup(addonId, delayMs = delayMs)
     }
 
     fun updateShowFindInPage(show: Boolean) {

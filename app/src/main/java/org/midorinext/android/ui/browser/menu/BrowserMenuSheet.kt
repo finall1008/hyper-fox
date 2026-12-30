@@ -113,6 +113,7 @@ internal fun BrowserMenuMainContent(
     onDismissDefault: () -> Unit,
     showPageActions: Boolean = false,
     pageActions: @Composable () -> Unit = {},
+    extensionActions: @Composable () -> Unit = {},
     moreOptions: @Composable () -> Unit = {},
     account: @Composable () -> Unit = {},
 ) {
@@ -142,6 +143,7 @@ internal fun BrowserMenuMainContent(
             } else null,
             modifier = Modifier.testTag("browser_menu_extensions"),
         )
+        extensionActions()
         moreOptions()
     }
     BrowserMenuGroup { BrowserMenuLibrary(onNavigate) }

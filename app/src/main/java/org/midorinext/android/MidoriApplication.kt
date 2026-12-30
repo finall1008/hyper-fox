@@ -225,7 +225,7 @@ class MidoriApplication : Application(), Configuration.Provider {
         WebExtensionSupport.initialize(
             runtime = engine.get(),
             store = store.get(),
-            openPopupInTab = true,
+            openPopupInTab = false,
             onNewTabOverride = { _, engineSession, url, isActive, isPrivate ->
                 val tabId = tuc.addTab(
                     url = url,

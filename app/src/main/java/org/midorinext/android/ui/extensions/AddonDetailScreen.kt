@@ -66,6 +66,7 @@ fun AddonDetailScreen(
     addonId: String,
     onClose: () -> Unit,
     viewModel: ExtensionViewModel,
+    onOpenBrowser: () -> Unit = onClose,
 ) {
     val addons by viewModel.addons.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
@@ -389,7 +390,10 @@ fun AddonDetailScreen(
                             if (browserAction != null) {
                                 TeakSettingsActionRow(
                                     title = stringResource(R.string.extensions_open_popup),
-                                    onClick = { viewModel.triggerBrowserAction(addon.id) },
+                                    onClick = {
+                                        onOpenBrowser()
+                                        viewModel.triggerBrowserAction(addon.id, delayMs = 260L)
+                                    },
                                 )
                             }
                         }

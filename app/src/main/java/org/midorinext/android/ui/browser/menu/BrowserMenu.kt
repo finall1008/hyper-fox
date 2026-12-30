@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mozilla.components.support.ktx.android.content.share
 import mozilla.components.ui.icons.R as iconsR
@@ -122,6 +123,28 @@ fun BrowserMenu(
             onDismissDefault = { defaultPromptDismissed = true },
             showPageActions = showPageActions,
             pageActions = { if (showPageActions) PageActions(viewModel, afterDismiss) },
+            extensionActions = {
+                val popupExtensions = extensions.filter { it.hasBrowserAction }
+                popupExtensions.forEach { ext ->
+                    BrowserMenuRow(
+                        text = ext.name,
+                        icon = R.drawable.icons_menu_extensions,
+                        trailing = ext.badgeText?.takeIf { it.isNotBlank() }?.let { badge ->
+                            {
+                                androidx.compose.material3.Text(
+                                    text = badge,
+                                    fontSize = 12.5.sp,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                        },
+                        onClick = {
+                            afterDismiss { viewModel.openExtensionPopup(ext.id) }
+                        },
+                        modifier = Modifier.testTag("browser_menu_ext_${ext.id}"),
+                    )
+                }
+            },
             account = {
                 BrowserMenuSyncCard(
                     onClick = { openDestination(NavDestination.FirefoxSync) },
