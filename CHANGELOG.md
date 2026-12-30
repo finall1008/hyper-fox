@@ -1,3 +1,7 @@
+## HyperFox 0.1.1
+
+- **Firefox Sync 扫码配对兼容 Pairing V2**：支持桌面端新版 Firefox 生成的 `/pair?...#channel_id=...&channel_key=...&v=2` 配对二维码，修复扫码提示 `Invalid Firefox pairing QR code` 的问题。
+
 ## HyperFox 0.1.0
 
 - **HyperOS 4 / TeakUI 液态玻璃界面**：悬浮液态玻璃地址栏、24dp 软玻璃底部菜单（底部手势栏全高沉浸）、HyperOS 4 新标签页、三分段标签页切换器（普通 / 无痕 / 已同步）与全套设置/管理页面。
