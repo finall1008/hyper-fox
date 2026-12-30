@@ -74,9 +74,9 @@ fun ToolbarDecorator(
                     val shouldShowSearchIcon = state.hasFocus || state.onMidori || state.text.text.isEmpty()
                     Box(
                         modifier = Modifier
-                            .width(42.dp)
+                            .width(36.dp)
                             .fillMaxHeight()
-                            .padding(start = 6.dp),
+                            .padding(start = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (shouldShowSearchIcon) {
@@ -122,7 +122,7 @@ fun ToolbarDecorator(
         Box(
             modifier = Modifier
                 .weight(2f)
-                .padding(start = 6.dp, end = 6.dp),
+                .padding(start = 4.dp, end = 4.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (state.text.text.isEmpty()) {

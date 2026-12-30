@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer stylized fox-tail orbit ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24C37.43,24 24,37.43 24,54C24,70.57 37.43,84 54,84C68.6,84 80.78,73.57 83.46,59.75C83.75,58.25 82.61,56.86 81.08,56.86H75.2C74.08,56.86 73.11,57.62 72.81,58.7C70.72,66.22 63.1,71.75 54,71.75C43.65,71.75 35.25,63.35 35.25,53C35.25,43.78 41.93,36.12 50.72,34.57L46.9,41.6C46.15,42.98 47.15,44.66 48.72,44.66H62.8C64.15,44.66 65.41,43.96 66.12,42.81L74.35,29.55C68.61,26.03 61.56,24 54,24Z"/>
+    <!-- Inner glowing fox-ear crest / flame dot -->
+    <path
+        android:fillColor="#FFD8B8"
+        android:pathData="M54,48.5A5.5,5.5 0 1,0 54,59.5A5.5,5.5 0 1,0 54,48.5Z"/>
+</vector>

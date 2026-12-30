@@ -4,15 +4,17 @@ import androidx.datastore.core.DataMigration
 
 object AstianGoDefaultMigration : DataMigration<AppPreferences> {
     override suspend fun shouldMigrate(currentData: AppPreferences): Boolean =
-        !currentData.astiangoDefaultMigrationCompleted
+        !currentData.astiangoDefaultMigrationCompleted ||
+            currentData.searchEngine == SearchEnginePreference.ASTIANGO ||
+            currentData.privateSearchEngine == SearchEnginePreference.ASTIANGO
 
     override suspend fun migrate(currentData: AppPreferences): AppPreferences =
         currentData.toBuilder().apply {
-            if (searchEngine == SearchEnginePreference.GOOGLE) {
-                searchEngine = SearchEnginePreference.ASTIANGO
+            if (searchEngine == SearchEnginePreference.ASTIANGO) {
+                searchEngine = SearchEnginePreference.GOOGLE
             }
-            if (privateSearchEngine == SearchEnginePreference.GOOGLE) {
-                privateSearchEngine = SearchEnginePreference.ASTIANGO
+            if (privateSearchEngine == SearchEnginePreference.ASTIANGO) {
+                privateSearchEngine = SearchEnginePreference.GOOGLE
             }
             astiangoDefaultMigrationCompleted = true
         }.build()

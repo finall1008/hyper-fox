@@ -37,38 +37,38 @@ class AppPreferencesSerializerTest {
     }
 
     @Test
-    fun googleDefaultsMoveToAstianGoOnce() = runBlocking {
+    fun legacyAstianGoDefaultsMigrateToGoogle() = runBlocking {
         val defaults = AppPreferencesSerializer.defaultValue
-        assertEquals(SearchEnginePreference.ASTIANGO, defaults.searchEngine)
-        assertEquals(SearchEnginePreference.ASTIANGO, defaults.privateSearchEngine)
+        assertEquals(SearchEnginePreference.GOOGLE, defaults.searchEngine)
+        assertEquals(SearchEnginePreference.GOOGLE, defaults.privateSearchEngine)
         assertFalse(AstianGoDefaultMigration.shouldMigrate(defaults))
 
         val existing = AppPreferences.newBuilder()
-            .setSearchEngine(SearchEnginePreference.GOOGLE)
-            .setPrivateSearchEngine(SearchEnginePreference.GOOGLE)
+            .setSearchEngine(SearchEnginePreference.ASTIANGO)
+            .setPrivateSearchEngine(SearchEnginePreference.ASTIANGO)
             .setUseSeparatePrivateSearchEngine(true)
             .build()
         assertTrue(AstianGoDefaultMigration.shouldMigrate(existing))
 
         val migrated = AstianGoDefaultMigration.migrate(existing)
-        assertEquals("astiango", SearchEngines.selectedId(migrated))
-        assertEquals("astiango", SearchEngines.selectedId(migrated, private = true))
+        assertEquals("google", SearchEngines.selectedId(migrated))
+        assertEquals("google", SearchEngines.selectedId(migrated, private = true))
         assertTrue(migrated.useSeparatePrivateSearchEngine)
 
-        val googleReselected = migrated.toBuilder()
-            .setSearchEngine(SearchEnginePreference.GOOGLE)
-            .setPrivateSearchEngine(SearchEnginePreference.GOOGLE)
+        val ddgReselected = migrated.toBuilder()
+            .setSearchEngine(SearchEnginePreference.DUCKDUCKGO)
+            .setPrivateSearchEngine(SearchEnginePreference.DUCKDUCKGO)
             .build()
-        val restored = AppPreferences.parseFrom(googleReselected.toByteArray())
+        val restored = AppPreferences.parseFrom(ddgReselected.toByteArray())
         assertFalse(AstianGoDefaultMigration.shouldMigrate(restored))
-        assertEquals("google", SearchEngines.selectedId(restored))
-        assertEquals("google", SearchEngines.selectedId(restored, private = true))
+        assertEquals("duckduckgo", SearchEngines.selectedId(restored))
+        assertEquals("duckduckgo", SearchEngines.selectedId(restored, private = true))
     }
 
     @Test
     fun migratingSearchDefaultsPreservesOtherSelectedEngines() = runBlocking {
         val existing = AppPreferences.newBuilder()
-            .setSearchEngine(SearchEnginePreference.GOOGLE)
+            .setSearchEngine(SearchEnginePreference.ASTIANGO)
             .setPrivateSearchEngine(SearchEnginePreference.QWANT)
             .setUseSeparatePrivateSearchEngine(true)
             .addCustomSearchEngines(

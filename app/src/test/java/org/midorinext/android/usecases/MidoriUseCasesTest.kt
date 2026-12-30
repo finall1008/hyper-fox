@@ -54,12 +54,12 @@ class MidoriUseCasesTest {
     }
 
     @Test
-    fun astianGoIsFirstAndGoogleIsSecond() {
+    fun googleIsFirstAndDuckDuckGoIsSecond() {
         val prefs = AppPreferences.getDefaultInstance()
-        assertEquals(listOf("astiango", "google"), SearchEngines.options(prefs).take(2).map { it.id })
-        assertEquals("astiango", SearchEngines.selectedId(prefs))
+        assertEquals(listOf("google", "duckduckgo"), SearchEngines.options(prefs).take(2).map { it.id })
+        assertEquals("google", SearchEngines.selectedId(prefs))
         assertEquals(
-            "https://astiango.com/?q=privacy&private=true",
+            "https://www.google.com/search?q=privacy",
             SearchEngines.url(prefs, SearchEngines.selectedId(prefs, private = true), "privacy", private = true),
         )
     }

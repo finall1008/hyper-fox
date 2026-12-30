@@ -53,9 +53,9 @@ import org.midorinext.android.ui.browser.suggest.Suggest
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
-internal val ToolbarHeight = 52.dp
-internal val AddressBarHeight = 52.dp
-private val CompactAddressBarHeight = 46.dp
+internal val ToolbarHeight = 48.dp
+internal val AddressBarHeight = 50.dp
+private val CompactAddressBarHeight = 44.dp
 
 internal val AppPreferences.useCompactTabStrip: Boolean
     get() = showTabStrip && compactTabStrip
@@ -293,10 +293,10 @@ private fun FloatingDisplayToolbar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp)
+                .padding(horizontal = 12.dp)
                 .height(barHeight),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
                 Box(

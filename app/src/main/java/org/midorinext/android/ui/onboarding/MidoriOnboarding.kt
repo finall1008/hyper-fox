@@ -262,13 +262,13 @@ private fun WelcomeAndToolbarStep(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(TeakContinuousCornerShape(18.dp))
-                    .background(colors.primary.copy(alpha = 0.14f)),
+                    .background(colors.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                    painter = painterResource(R.drawable.ic_hyperfox_foreground),
                     contentDescription = stringResource(R.string.hyperfox_b_brand_name),
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(64.dp),
                 )
             }
             Text(

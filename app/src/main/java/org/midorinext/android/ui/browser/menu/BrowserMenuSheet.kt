@@ -77,8 +77,8 @@ internal fun BrowserMenuSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 content(dismiss)
             }
@@ -99,6 +99,7 @@ internal fun BrowserMenuMainContent(
     account: @Composable () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
+    BrowserMenuGroup { account() }
     BrowserMenuGroup {
         pageActions()
         BrowserMenuRow(
@@ -127,7 +128,6 @@ internal fun BrowserMenuMainContent(
     }
     BrowserMenuGroup { BrowserMenuLibrary(onNavigate) }
     BrowserMenuGroup {
-        account()
         if (!showPageActions) {
             BrowserMenuRow(
                 text = stringResource(R.string.menu_customize_homepage),
@@ -184,8 +184,8 @@ internal fun BrowserMenuRow(
             .fillMaxWidth()
             .background(colors.surfaceContainer)
             .then(interaction)
-            .heightIn(min = 54.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -262,8 +262,8 @@ internal fun RowScope.BrowserMenuAction(
             .fillMaxHeight()
             .background(colors.surfaceContainer)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 74.dp)
-            .padding(horizontal = 6.dp, vertical = 12.dp)
+            .heightIn(min = 66.dp)
+            .padding(horizontal = 6.dp, vertical = 10.dp)
             .testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),

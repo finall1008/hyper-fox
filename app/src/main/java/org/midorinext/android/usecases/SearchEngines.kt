@@ -12,20 +12,19 @@ data class SearchEngineOption(
 
 /** Search URL templates used for address-bar searches. */
 object SearchEngines {
-    val defaultEngine = SearchEnginePreference.ASTIANGO
+    val defaultEngine = SearchEnginePreference.GOOGLE
 
     val builtInEngines = listOf(
-        defaultEngine,
         SearchEnginePreference.GOOGLE,
+        SearchEnginePreference.DUCKDUCKGO,
+        SearchEnginePreference.BING,
+        SearchEnginePreference.STARTPAGE,
         SearchEnginePreference.ECOSIA,
         SearchEnginePreference.QWANT,
-        SearchEnginePreference.STARTPAGE,
-        SearchEnginePreference.BING,
-        SearchEnginePreference.DUCKDUCKGO,
     )
 
     fun resolve(engine: SearchEnginePreference): SearchEnginePreference = when (engine) {
-        SearchEnginePreference.UNRECOGNIZED -> defaultEngine
+        SearchEnginePreference.ASTIANGO, SearchEnginePreference.UNRECOGNIZED -> defaultEngine
         else -> engine
     }
 

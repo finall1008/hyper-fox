@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="privatebrowsing_title">Private browsing</string>
-    <string name="privatebrowsing_paragraph_1">Sites viewed in private tabs are not displayed in your Midori history, and their cookies are always deleted when you close the tab. Without private browsing, your search history is stored on your phone but is not visible to Midori (we respect your privacy!).</string>
-    <string name="privatebrowsing_paragraph_2">Please be aware that private browsing does not make you invisible on the Internet. Private tabs do not prevent your mobile operator or Wi-Fi network owner tracking the sites you visit or your public IP address.</string>
+    <string name="privatebrowsing_title">无痕浏览</string>
+    <string name="privatebrowsing_paragraph_1">在无痕标签页中访问的网站不会保存到 HyperFox 的历史记录中，关闭所有无痕标签页时会自动清除 Cookie 和网站数据。</string>
+    <string name="privatebrowsing_paragraph_2">请注意，无痕浏览不会让你在互联网上完全匿名，网络运营商或 Wi-Fi 管理员仍可能看到你的访问流量。</string>
 </resources>

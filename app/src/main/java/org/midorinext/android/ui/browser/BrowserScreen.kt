@@ -126,8 +126,8 @@ enum class TabOpening {
     NONE, NORMAL, PRIVATE
 }
 
-private val ToolbarActionWidth = 44.dp
-private val ToolbarActionRippleRadius = 22.dp
+private val ToolbarActionWidth = 34.dp
+private val ToolbarActionRippleRadius = 18.dp
 
 @Composable
 fun BrowserScreen(
@@ -688,7 +688,7 @@ fun ToolbarAction(
                     radius = ToolbarActionRippleRadius,
                 ),
             )
-            .padding(8.dp),
+            .padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -704,9 +704,9 @@ fun AfterActions(
     onSummarize: () -> Unit,
     compact: Boolean = false,
 ) {
-    val buttonSize = displayToolbarHeight(compact)
+    val buttonSize = if (compact) 42.dp else 44.dp
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ToolbarShortcutAction(

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bookmarks">Bookmarks</string>
-    <string name="bookmarks_folder">folder</string>
-    <string name="bookmarks_bookmark">bookmark</string>
-    <string name="bookmarks_folder_title_placeholder">Folder name</string>
-    <string name="bookmarks_move_x_to">Move %1$s to</string>
-    <string name="bookmarks_empty_default_folder_name">The bookmarks list</string>
-    <string name="bookmarks_empty_title">%1$s is empty</string>
-    <string name="bookmarks_empty_message">Add bookmarks using the menu access on the web page.</string>
+    <string name="bookmarks">书签</string>
+    <string name="bookmarks_folder">文件夹</string>
+    <string name="bookmarks_bookmark">书签</string>
+    <string name="bookmarks_folder_title_placeholder">文件夹名称</string>
+    <string name="bookmarks_move_x_to">将 %1$s 移动到</string>
+    <string name="bookmarks_empty_default_folder_name">书签列表</string>
+    <string name="bookmarks_empty_title">%1$s 为空</string>
+    <string name="bookmarks_empty_message">可在网页菜单中将常用页面添加为书签。</string>
     <string name="bookmarks_root_mobile">移动设备书签</string>
     <string name="bookmarks_root_toolbar">书签工具栏</string>
     <string name="bookmarks_root_menu">书签菜单</string>
