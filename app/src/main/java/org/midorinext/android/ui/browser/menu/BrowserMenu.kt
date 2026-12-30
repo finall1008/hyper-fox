@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,8 +28,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -63,6 +67,7 @@ fun BrowserMenu(
 ) {
     var showTranslationSheet by rememberSaveable { mutableStateOf(false) }
     var defaultPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    var showExtensions by rememberSaveable { mutableStateOf(false) }
     var showMoreOptions by rememberSaveable { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -83,6 +88,7 @@ fun BrowserMenu(
 
     LaunchedEffect(expanded) {
         if (expanded) {
+            showExtensions = false
             showMoreOptions = false
             defaultBrowser = context.defaultBrowserStatus()
             viewModel.toolbarState.updateFocus(false)
@@ -123,26 +129,58 @@ fun BrowserMenu(
             onDismissDefault = { defaultPromptDismissed = true },
             showPageActions = showPageActions,
             pageActions = { if (showPageActions) PageActions(viewModel, afterDismiss) },
-            extensionActions = {
+            extensionSection = {
                 val popupExtensions = extensions.filter { it.hasBrowserAction }
-                popupExtensions.forEach { ext ->
+                if (popupExtensions.isEmpty()) {
                     BrowserMenuRow(
-                        text = ext.name,
+                        text = stringResource(R.string.extensions_title),
                         icon = R.drawable.icons_menu_extensions,
-                        trailing = ext.badgeText?.takeIf { it.isNotBlank() }?.let { badge ->
+                        onClick = { openDestination(NavDestination.Extensions) },
+                        trailing = if (extensions.isNotEmpty()) {
                             {
-                                androidx.compose.material3.Text(
-                                    text = badge,
-                                    fontSize = 12.5.sp,
-                                    color = MiuixTheme.colorScheme.primary,
+                                Text(
+                                    text = extensions.size.toString(),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
                             }
-                        },
-                        onClick = {
-                            afterDismiss { viewModel.openExtensionPopup(ext.id) }
-                        },
-                        modifier = Modifier.testTag("browser_menu_ext_${ext.id}"),
+                        } else null,
+                        modifier = Modifier.testTag("browser_menu_extensions"),
                     )
+                } else {
+                    BrowserMenuExtensionsCollapsible(
+                        count = extensions.size,
+                        expanded = showExtensions,
+                        onExpandedChange = { showExtensions = it },
+                    ) {
+                        popupExtensions.forEach { ext ->
+                            BrowserMenuRow(
+                                text = ext.name,
+                                icon = R.drawable.icons_menu_extensions,
+                                trailing = ext.badgeText?.takeIf { it.isNotBlank() }?.let { badge ->
+                                    {
+                                        Text(
+                                            text = badge,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MiuixTheme.colorScheme.primary,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    afterDismiss { viewModel.openExtensionPopup(ext.id) }
+                                },
+                                modifier = Modifier.testTag("browser_menu_ext_${ext.id}"),
+                            )
+                        }
+                        BrowserMenuRow(
+                            text = stringResource(R.string.extensions_manage),
+                            icon = R.drawable.icons_settings,
+                            onClick = { openDestination(NavDestination.Extensions) },
+                            modifier = Modifier.testTag("browser_menu_manage_extensions"),
+                        )
+                    }
                 }
             },
             account = {
@@ -176,7 +214,10 @@ fun BrowserMenu(
                 )
             }
         }
-        BackHandler(enabled = expanded && showMoreOptions) { showMoreOptions = false }
+        BackHandler(enabled = expanded && (showMoreOptions || showExtensions)) {
+            showMoreOptions = false
+            showExtensions = false
+        }
     }
 
     val translating = stringResource(R.string.browser_translating_page)
@@ -204,6 +245,60 @@ fun BrowserMenu(
             }
         },
     )
+}
+
+@Composable
+private fun BrowserMenuExtensionsCollapsible(
+    count: Int,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = if (reduceMotion) snap() else tween(MidoriMotion.SurfaceDurationMillis),
+        label = "extensions expansion",
+    )
+    BrowserMenuRow(
+        text = stringResource(R.string.extensions_title),
+        icon = R.drawable.icons_menu_extensions,
+        onClick = { onExpandedChange(!expanded) },
+        trailing = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = count.toString(),
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Icon(
+                    painterResource(R.drawable.icons_chevron_down_small),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(rotation),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        },
+        modifier = Modifier
+            .testTag("browser_menu_extensions")
+            .semantics {
+                if (expanded) collapse { onExpandedChange(false); true }
+                else expand { onExpandedChange(true); true }
+            },
+    )
+    AnimatedVisibility(
+        visible = expanded,
+        enter = if (reduceMotion) EnterTransition.None else expandVertically(tween(MidoriMotion.SurfaceDurationMillis)),
+        exit = if (reduceMotion) ExitTransition.None else shrinkVertically(tween(MidoriMotion.ExitDurationMillis)),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(0.5.dp), content = content)
+    }
 }
 
 @Composable

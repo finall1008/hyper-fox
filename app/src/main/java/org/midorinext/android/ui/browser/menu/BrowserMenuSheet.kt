@@ -113,7 +113,7 @@ internal fun BrowserMenuMainContent(
     onDismissDefault: () -> Unit,
     showPageActions: Boolean = false,
     pageActions: @Composable () -> Unit = {},
-    extensionActions: @Composable () -> Unit = {},
+    extensionSection: (@Composable () -> Unit)? = null,
     moreOptions: @Composable () -> Unit = {},
     account: @Composable () -> Unit = {},
 ) {
@@ -127,23 +127,26 @@ internal fun BrowserMenuMainContent(
             onClick = { onNavigate(NavDestination.AdBlockSettings) },
             modifier = Modifier.testTag("browser_menu_protection"),
         )
-        BrowserMenuRow(
-            text = stringResource(R.string.extensions_title),
-            icon = R.drawable.icons_menu_extensions,
-            onClick = { onNavigate(NavDestination.Extensions) },
-            trailing = if (extensionCount > 0) {
-                {
-                    Text(
-                        text = extensionCount.toString(),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurfaceVariantSummary,
-                    )
-                }
-            } else null,
-            modifier = Modifier.testTag("browser_menu_extensions"),
-        )
-        extensionActions()
+        if (extensionSection != null) {
+            extensionSection()
+        } else {
+            BrowserMenuRow(
+                text = stringResource(R.string.extensions_title),
+                icon = R.drawable.icons_menu_extensions,
+                onClick = { onNavigate(NavDestination.Extensions) },
+                trailing = if (extensionCount > 0) {
+                    {
+                        Text(
+                            text = extensionCount.toString(),
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                } else null,
+                modifier = Modifier.testTag("browser_menu_extensions"),
+            )
+        }
         moreOptions()
     }
     BrowserMenuGroup { BrowserMenuLibrary(onNavigate) }
