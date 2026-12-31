@@ -78,8 +78,8 @@ android {
         applicationId "dev.finall.hyperfox"
         minSdk 33
         targetSdk 37
-        versionCode 5
-        versionName "0.1.4"
+        versionCode 6
+        versionName "0.1.5"
         manifestPlaceholders += [WIDGET_ACTION: "dev.finall.hyperfox.intent.action.WIDGET"]
         buildConfigField "String", "WIDGET_ACTION", '"dev.finall.hyperfox.intent.action.WIDGET"'
         buildConfigField "String", "RELEASE_CODENAME", '""'
