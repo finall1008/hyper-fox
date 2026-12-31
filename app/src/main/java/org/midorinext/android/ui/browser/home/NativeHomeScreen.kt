@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -53,12 +54,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -86,9 +85,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aritxonly.teak.common.chrome.TeakContinuousCornerShape
+import com.aritxonly.teak.common.material.LocalTeakMaterialSpec
+import com.aritxonly.teak.common.material.TeakGlassRecipes
+import com.aritxonly.teak.common.material.TeakGlassSurface
+import com.aritxonly.teak.common.material.teakGlassControlShadow
 import com.aritxonly.teak.common.modal.AlertDialog as TeakAlertDialog
 import com.aritxonly.teak.common.modal.TeakAnchoredGlassMenu
 import com.aritxonly.teak.common.modal.TextButton as TeakTextButton
+import com.aritxonly.teak.common.theme.TeakUiStyle
+import com.kyant.shapes.Capsule
 import org.midorinext.android.R
 import org.midorinext.android.ext.toCleanHost
 import org.midorinext.android.newtab.HomeWallpaper
@@ -99,11 +104,17 @@ import org.midorinext.android.newtab.publicHomeUrl
 import org.midorinext.android.preferences.app.HomeShortcut
 import org.midorinext.android.ui.nav.NavDestination
 import org.midorinext.android.ui.tabs.TabThumbnail
+import org.midorinext.android.ui.theme.HyperOnBackgroundDark
+import org.midorinext.android.ui.theme.HyperOnBackgroundLight
+import org.midorinext.android.ui.theme.HyperSurfaceVariantDark
+import org.midorinext.android.ui.theme.HyperSurfaceVariantLight
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-internal val wallpaperTextShadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 2f)
-internal val HomeCardShape = TeakContinuousCornerShape(22.dp)
+internal val HomeCardShape = TeakContinuousCornerShape(HomeCardCornerRadius)
 
 @Composable
 fun NativeHomeScreen(
@@ -177,10 +188,13 @@ fun NativeHomeScreen(
     val wallpaperBitmap = resolvedAsset.bitmap
     val activeWallpaperId = resolvedAsset.id
     val hasWallpaper = wallpaperBitmap != null || solidColor != null
-    val foreground = if (solidColor != null && solidColor.luminance() > 0.179f) Color.Black else Color.White
     val theme = LocalMidoriTheme.current
     val defaultLightStatusBars = !(theme.dark || theme.private)
-    val homeLightStatusBars = if (hasWallpaper) foreground == Color.Black else defaultLightStatusBars
+    val isDarkAppearance = resolveHomeDarkAppearance(
+        solidColor = solidColor,
+        themeDark = theme.dark || theme.private,
+    )
+    val homeLightStatusBars = !isDarkAppearance
     val hostView = LocalView.current
     DisposableEffect(hostView, homeLightStatusBars, defaultLightStatusBars) {
         if (!hostView.isInEditMode) {
@@ -198,18 +212,44 @@ fun NativeHomeScreen(
             }
         }
     }
+    val materialSpec = LocalTeakMaterialSpec.current
+    val useGlassCards = hasWallpaper && !TeakUiStyle.isClassic
+    val wallpaperBackdrop = rememberLayerBackdrop { drawContent() }
+    val recordWallpaperBackdrop = useGlassCards && materialSpec.textureBlurEnabled
+    val activeGlassBackdrop = if (recordWallpaperBackdrop) wallpaperBackdrop else null
+    val foreground = if (isDarkAppearance) HyperOnBackgroundDark else HyperOnBackgroundLight
+    val dividerColor = if (isDarkAppearance) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
     val palette = HomePalette(
         primary = if (hasWallpaper) foreground else colors.onSurface,
-        secondary = if (hasWallpaper) foreground.copy(alpha = 0.78f) else colors.onSurfaceVariantSummary,
+        secondary = if (hasWallpaper) {
+            foreground.copy(alpha = if (isDarkAppearance) 0.74f else 0.68f)
+        } else {
+            colors.onSurfaceVariantSummary
+        },
         panel = if (hasWallpaper) {
-            (if (foreground == Color.Black) Color.White else Color.Black).copy(alpha = 0.34f)
+            (if (isDarkAppearance) Color(0xFF1C1C1E) else Color.White).copy(alpha = 0.76f)
         } else {
             colors.surfaceContainer
         },
-        panelBorder = if (hasWallpaper) BorderStroke(0.6.dp, foreground.copy(alpha = 0.20f)) else null,
-        divider = if (hasWallpaper) foreground.copy(alpha = 0.18f) else colors.dividerLine,
-        tile = if (hasWallpaper) Color.White.copy(alpha = 0.92f) else lerp(colors.surfaceVariant, colors.surfaceContainer, 0.35f),
-        shadow = if (wallpaperBitmap != null) wallpaperTextShadow else null,
+        panelBorder = if (hasWallpaper && !useGlassCards) BorderStroke(0.6.dp, dividerColor) else null,
+        divider = if (hasWallpaper) dividerColor else colors.dividerLine,
+        tile = if (hasWallpaper) Color.White.copy(alpha = 0.90f) else lerp(colors.surfaceVariant, colors.surfaceContainer, 0.35f),
+        thumbnailPlaceholder = if (hasWallpaper) {
+            if (isDarkAppearance) HyperSurfaceVariantDark else HyperSurfaceVariantLight
+        } else {
+            colors.surfaceVariant
+        },
+        shadow = if (wallpaperBitmap != null) {
+            if (isDarkAppearance) {
+                Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 4f)
+            } else {
+                Shadow(Color.White.copy(alpha = 0.70f), Offset(0f, 1f), 6f)
+            }
+        } else {
+            null
+        },
+        isDark = isDarkAppearance,
+        useGlass = useGlassCards,
     )
     val shortcutWidth = (if (preferences.homeLargeShortcuts) 86 else 70) * configuration.fontScale.coerceAtLeast(1f)
     val shortcutColumns = ((windowSize.width / LocalDensity.current.density - 60) / shortcutWidth)
@@ -248,28 +288,27 @@ fun NativeHomeScreen(
             }
             .testTag("native_home_background:$activeWallpaperId"),
     ) {
-        if (wallpaperBitmap != null) {
-            Image(
-                wallpaperBitmap.asImageBitmap(),
-                null,
-                Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
-            )
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.48f),
-                                Color.Black.copy(alpha = 0.50f),
-                                Color.Black.copy(alpha = 0.60f),
-                            ),
-                        ),
-                    ),
-            )
-        } else if (solidColor == null) {
-            Box(Modifier.matchParentSize().homeGrain())
+        // Static background layer recorded into wallpaperBackdrop when glass cards are active;
+        // kept strictly outside LazyColumn so foreground cards sample it without RenderNode cycles.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(
+                    if (recordWallpaperBackdrop) Modifier.layerBackdrop(wallpaperBackdrop)
+                    else Modifier,
+                )
+                .background(background),
+        ) {
+            if (wallpaperBitmap != null) {
+                Image(
+                    wallpaperBitmap.asImageBitmap(),
+                    null,
+                    Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (solidColor == null) {
+                Box(Modifier.matchParentSize().homeGrain())
+            }
         }
 
         LazyColumn(
@@ -296,6 +335,9 @@ fun NativeHomeScreen(
                         },
                         wallpaper = hasWallpaper,
                         wallpaperTint = foreground,
+                        wallpaperDark = isDarkAppearance,
+                        wallpaperShadow = palette.shadow,
+                        glassBackdrop = activeGlassBackdrop,
                         onSearch = onSearch,
                     )
                 }
@@ -303,7 +345,7 @@ fun NativeHomeScreen(
 
             if (!preferences.hideHomeShortcuts) {
                 item(key = "shortcuts") {
-                    HomeCardContainer(palette = palette) {
+                    HomeCardContainer(palette = palette, backdrop = activeGlassBackdrop) {
                         Column(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -332,6 +374,7 @@ fun NativeHomeScreen(
                 item(key = "privacy") {
                     HomeCard(
                         palette = palette,
+                        backdrop = activeGlassBackdrop,
                         modifier = Modifier.testTag("native_home_protection"),
                         onClick = { navigateTo(NavDestination.AdBlockSettings) },
                     ) {
@@ -348,8 +391,11 @@ fun NativeHomeScreen(
                                     .size(36.dp)
                                     .clip(TeakContinuousCornerShape(11.dp))
                                     .background(
-                                        if (hasWallpaper) foreground.copy(alpha = 0.16f)
-                                        else colors.primary.copy(alpha = 0.12f),
+                                        if (hasWallpaper) {
+                                            foreground.copy(alpha = if (isDarkAppearance) 0.14f else 0.08f)
+                                        } else {
+                                            colors.primary.copy(alpha = 0.12f)
+                                        },
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -380,19 +426,27 @@ fun NativeHomeScreen(
 
             if (!preferences.hideHomeContinue && continuation != null) {
                 item(key = "continue") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeSectionHeading(
-                            title = R.string.home_continue,
-                            palette = palette,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
-                        HomeCard(
-                            palette = palette,
-                            modifier = Modifier.testTag("native_home_continue"),
-                            onClick = { onSelectTab(continuation.tabId) },
+                    HomeCardContainer(palette = palette, backdrop = activeGlassBackdrop) {
+                        Column(
+                            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
                         ) {
+                            HomeSectionHeading(
+                                title = R.string.home_continue,
+                                palette = palette,
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                            )
+                            val continueInteractions = remember { MutableInteractionSource() }
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .homePressFeedback(continueInteractions)
+                                    .clickable(
+                                        interactionSource = continueInteractions,
+                                        indication = ripple(),
+                                        role = Role.Button,
+                                    ) { onSelectTab(continuation.tabId) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .testTag("native_home_continue"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -400,7 +454,7 @@ fun NativeHomeScreen(
                                     Modifier
                                         .size(56.dp)
                                         .clip(TeakContinuousCornerShape(14.dp))
-                                        .background(colors.surfaceVariant),
+                                        .background(palette.thumbnailPlaceholder),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     HomeFavicon(continuation.url, viewModel, true, Modifier.size(26.dp))
@@ -437,62 +491,62 @@ fun NativeHomeScreen(
 
             if (!preferences.hideHomeRecentVisits && recent.isNotEmpty()) {
                 item(key = "recent") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeSectionHeading(
-                            title = R.string.home_recent_visits,
-                            palette = palette,
-                            action = R.string.home_show_all,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                            onAction = { navigateTo(NavDestination.History) },
-                        )
-                        HomeCardContainer(palette = palette) {
-                            Column {
-                                val visibleRecent = recent.take(4)
-                                visibleRecent.forEachIndexed { index, page ->
-                                    key(page.url) {
-                                        if (index > 0) {
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 16.dp),
-                                                thickness = 0.5.dp,
-                                                color = palette.divider,
-                                            )
-                                        }
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 58.dp)
-                                                .clickable(role = Role.Button) { onOpenUrl(page.url) }
-                                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                                                .testTag("native_home_recent"),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    HomeCardContainer(palette = palette, backdrop = activeGlassBackdrop) {
+                        Column(
+                            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+                        ) {
+                            HomeSectionHeading(
+                                title = R.string.home_recent_visits,
+                                palette = palette,
+                                action = R.string.home_show_all,
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                onAction = { navigateTo(NavDestination.History) },
+                            )
+                            val visibleRecent = recent.take(4)
+                            visibleRecent.forEachIndexed { index, page ->
+                                key(page.url) {
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            thickness = 0.5.dp,
+                                            color = palette.divider,
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 58.dp)
+                                            .clickable(role = Role.Button) { onOpenUrl(page.url) }
+                                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                                            .testTag("native_home_recent"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .size(36.dp)
+                                                .clip(TeakContinuousCornerShape(11.dp))
+                                                .background(palette.tile),
+                                            contentAlignment = Alignment.Center,
                                         ) {
-                                            Box(
-                                                Modifier
-                                                    .size(36.dp)
-                                                    .clip(TeakContinuousCornerShape(11.dp))
-                                                    .background(palette.tile),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                HomeFavicon(page.url, viewModel, true, Modifier.size(20.dp))
-                                            }
-                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = page.title,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    fontSize = 14.5.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = palette.primary,
-                                                )
-                                                Text(
-                                                    text = page.url.toCleanHost(),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    fontSize = 12.5.sp,
-                                                    color = palette.secondary,
-                                                )
-                                            }
+                                            HomeFavicon(page.url, viewModel, true, Modifier.size(20.dp))
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = page.title,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.primary,
+                                            )
+                                            Text(
+                                                text = page.url.toCleanHost(),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                fontSize = 12.5.sp,
+                                                color = palette.secondary,
+                                            )
                                         }
                                     }
                                 }
@@ -504,18 +558,87 @@ fun NativeHomeScreen(
 
             if (!preferences.hideHomeCustomizeShortcut) {
                 item(key = "customize") {
-                    TextButton(
-                        onClick = { navigateTo(NavDestination.HomepageSettings) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColors(contentColor = palette.secondary),
-                    ) {
-                        Icon(painterResource(R.drawable.icons_settings), null, Modifier.size(17.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.menu_customize_homepage),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                    if (palette.useGlass) {
+                        val capsuleShape = Capsule()
+                        val customizeInteractions = remember { MutableInteractionSource() }
+                        val customizeRecipe = remember(materialSpec.fineTuning) {
+                            TeakGlassRecipes.floatingNavigation(materialSpec.fineTuning)
+                        }
+                        val customizeTint = remember(
+                            palette.isDark,
+                            activeGlassBackdrop != null,
+                            materialSpec.fineTuning,
+                        ) {
+                            homeControlGlassTint(
+                                isDark = palette.isDark,
+                                blurEnabled = activeGlassBackdrop != null,
+                                fineTuning = materialSpec.fineTuning,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .homePressFeedback(customizeInteractions)
+                                    .teakGlassControlShadow(
+                                        shape = capsuleShape,
+                                        isDarkOverride = palette.isDark,
+                                    ),
+                            ) {
+                                TeakGlassSurface(
+                                    shape = capsuleShape,
+                                    recipe = customizeRecipe,
+                                    tint = customizeTint,
+                                    baseAlpha = 0f,
+                                    backdrop = activeGlassBackdrop,
+                                    flatBackgroundColor = colors.surfaceContainer,
+                                    isDarkOverride = palette.isDark,
+                                ) {
+                                    HomeSoftGlowSheen(isDark = palette.isDark)
+                                    Row(
+                                        modifier = Modifier
+                                            .clickable(
+                                                interactionSource = customizeInteractions,
+                                                indication = ripple(),
+                                                role = Role.Button,
+                                                onClick = { navigateTo(NavDestination.HomepageSettings) },
+                                            )
+                                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            painterResource(R.drawable.icons_settings),
+                                            null,
+                                            Modifier.size(16.dp),
+                                            tint = palette.primary,
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.menu_customize_homepage),
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = palette.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        TextButton(
+                            onClick = { navigateTo(NavDestination.HomepageSettings) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColors(contentColor = palette.secondary),
+                        ) {
+                            Icon(painterResource(R.drawable.icons_settings), null, Modifier.size(17.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.menu_customize_homepage),
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
             }
@@ -603,7 +726,10 @@ internal class HomePalette(
     val panelBorder: BorderStroke?,
     val divider: Color,
     val tile: Color,
+    val thumbnailPlaceholder: Color,
     val shadow: Shadow?,
+    val isDark: Boolean,
+    val useGlass: Boolean,
 )
 
 @Composable
@@ -645,40 +771,106 @@ private fun HomeSectionHeading(
 @Composable
 private fun HomeCardContainer(
     palette: HomePalette,
+    backdrop: Backdrop?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(HomeCardShape)
-            .background(palette.panel)
-            .then(if (palette.panelBorder != null) Modifier.border(palette.panelBorder, HomeCardShape) else Modifier),
-    ) {
-        content()
+    val colors = MiuixTheme.colorScheme
+    if (palette.useGlass) {
+        val materialSpec = LocalTeakMaterialSpec.current
+        val activeBackdrop = if (materialSpec.textureBlurEnabled) backdrop else null
+        val recipe = remember(materialSpec.fineTuning) {
+            homeCardGlassRecipe(materialSpec.fineTuning)
+        }
+        val tint = remember(palette.isDark, activeBackdrop != null, materialSpec.fineTuning) {
+            homeCardGlassTint(
+                isDark = palette.isDark,
+                blurEnabled = activeBackdrop != null,
+                fineTuning = materialSpec.fineTuning,
+            )
+        }
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .teakGlassControlShadow(
+                    shape = HomeCardShape,
+                    isDarkOverride = palette.isDark,
+                ),
+        ) {
+            TeakGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = HomeCardShape,
+                recipe = recipe,
+                tint = tint,
+                baseAlpha = 0f,
+                backdrop = activeBackdrop,
+                contentAlignment = Alignment.TopStart,
+                flatBackgroundColor = colors.surfaceContainer,
+                isDarkOverride = palette.isDark,
+            ) {
+                HomeSoftGlowSheen(isDark = palette.isDark)
+                CompositionLocalProvider(LocalContentColor provides palette.primary) {
+                    content()
+                }
+            }
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(HomeCardShape)
+                .background(palette.panel)
+                .then(if (palette.panelBorder != null) Modifier.border(palette.panelBorder, HomeCardShape) else Modifier),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides palette.primary) {
+                content()
+            }
+        }
     }
 }
 
 @Composable
 private fun HomeCard(
     palette: HomePalette,
+    backdrop: Backdrop?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .homePressFeedback(interactions),
-        shape = HomeCardShape,
-        interactionSource = interactions,
-        color = palette.panel,
-        contentColor = palette.primary,
-        border = palette.panelBorder,
-        content = content,
-    )
+    if (palette.useGlass) {
+        HomeCardContainer(
+            palette = palette,
+            backdrop = backdrop,
+            modifier = modifier.homePressFeedback(interactions),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = interactions,
+                        indication = ripple(),
+                        role = Role.Button,
+                        onClick = onClick,
+                    ),
+            ) {
+                content()
+            }
+        }
+    } else {
+        Surface(
+            onClick = onClick,
+            modifier = modifier
+                .fillMaxWidth()
+                .homePressFeedback(interactions),
+            shape = HomeCardShape,
+            interactionSource = interactions,
+            color = palette.panel,
+            contentColor = palette.primary,
+            border = palette.panelBorder,
+            content = content,
+        )
+    }
 }
 
 @Composable

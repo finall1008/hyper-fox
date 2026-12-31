@@ -204,8 +204,9 @@ fun Modifier.teakGlassControlShadow(
     shape: Shape,
     alpha: Float = 1f,
     alphaProvider: (() -> Float)? = null,
+    isDarkOverride: Boolean? = null,
 ): Modifier {
-    val isDark = androidx.compose.material3.MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
+    val isDark = isDarkOverride ?: (androidx.compose.material3.MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
     val emphasis = com.aritxonly.teak.common.theme.LocalTeakControlEmphasis.current
     val topBarHosted = com.aritxonly.teak.common.chrome.LocalProgressiveTopBarMaterialHosted.current
     val profile = when {

@@ -64,6 +64,7 @@ fun TeakGlassSurface(
     backdrop: Backdrop? = LocalTeakBackdrop.current,
     contentAlignment: Alignment = Alignment.Center,
     flatBackgroundColor: Color? = null,
+    isDarkOverride: Boolean? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val advancedMaterial = LocalTeakMaterialSpec.current
@@ -79,7 +80,7 @@ fun TeakGlassSurface(
         }
         return
     }
-    val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
+    val isDark = isDarkOverride ?: (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
     val fineTuning = advancedMaterial.fineTuning
     val resolvedRecipe = recipe ?: remember(fineTuning) {
         TeakGlassRecipes.floatingNavigation(fineTuning)
@@ -163,7 +164,9 @@ fun TeakGlassIconButton(
     /** 顶栏宿主内使用：alpha 在 draw 阶段读取。 */
     materialAlphaProvider: (() -> Float)? = topBarMaterialAlphaProvider(),
     flatBackgroundAlpha: Float = 0f,
+    baseAlpha: Float = 1f,
     neutralTintProgress: Float = 0f,
+    isDarkOverride: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     // 经典样式：顶栏按钮只保留图标，不再画圆底。
@@ -179,7 +182,7 @@ fun TeakGlassIconButton(
         return
     }
     val interactionSource = remember { MutableInteractionSource() }
-    val isDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
+    val isDark = isDarkOverride ?: (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
 
     val fineTuning = LocalTeakMaterialSpec.current.fineTuning
     val controlRecipe = remember(recipe, fineTuning) {
@@ -213,6 +216,8 @@ fun TeakGlassIconButton(
             materialAlpha = materialAlpha,
             materialAlphaProvider = materialAlphaProvider,
             flatBackgroundAlpha = flatBackgroundAlpha,
+            baseAlpha = baseAlpha,
+            isDarkOverride = isDark,
             interaction = GlassMaterialInteraction(neutralTintProgress = neutralTintProgress),
         ) {
             Box(

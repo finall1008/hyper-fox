@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -79,6 +80,7 @@ import org.midorinext.android.newtab.homeSiteCategories
 import org.midorinext.android.newtab.homeSuggestedSites
 import org.midorinext.android.preferences.app.AppPreferences
 import org.midorinext.android.preferences.app.HomeShortcut
+import org.midorinext.android.ui.theme.HyperOnBackgroundVariantLight
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
@@ -268,7 +270,11 @@ private fun HomeShortcutTile(
                                     painterResource(R.drawable.icons_folder_add),
                                     null,
                                     Modifier.size(24.dp),
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    tint = if (palette.tile.luminance() > 0.5f) {
+                                        HyperOnBackgroundVariantLight
+                                    } else {
+                                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                    },
                                 )
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
